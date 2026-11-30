@@ -1,0 +1,99 @@
+# Terrain Sun
+
+[Les denne veiledningen på norsk](README.md)
+
+See when the Sun clears the terrain around you. Terrain Sun provides direct-sun entities and three dashboard cards. All calculations run locally in Home Assistant.
+
+## Install in Home Assistant
+
+Requires Home Assistant **2026.11.2** or later.
+
+1. Open **Settings → Marketplace → Add from link**. Connect to GitHub if Home Assistant asks you to.
+2. Enter `https://github.com/stboee/ha-terrain-sun` and install **Terrain Sun**.
+3. Add **Terrain Sun** under **Settings → Devices & services**. Choose a profile name and upload `horizon.txt` from PeakFinder using **Export → Horizon for Stellarium**.
+4. Reload the Home Assistant tab after setup. Edit the dashboard, open **Add card**, and search for **Terrain Sun**.
+
+To try the cards, use the [example profile from Øyer, Norway](examples/horizon.txt), which uses angle data from PeakFinder. The example uses the location set in Home Assistant. A PeakFinder export with coordinates uses the viewpoint stored in the file. All profiles use the Home Assistant time zone.
+
+Marketplace downloads updates from GitHub Releases. Restart Home Assistant when prompted. The integration keeps your terrain profiles when you update.
+
+## Terrain profiles
+
+Go to **Settings → Devices & services → Terrain Sun → Reconfigure** to add a named profile, rename one, update its horizon file, or remove it.
+
+- **Choose default profile** sets the profile shown by cards set to **Follow default profile**. You can also use the **Default profile for cards** entity (`select.terrain_sun_default_profile`). Find it under **Settings → Devices & services → Entities**, or add it to an **Entities** card.
+- **Profile** and **Compare with** apply to the open card. To set starting values, use the visual card editor or enter profile IDs in YAML as `profile` and `compare_profile`.
+- Each profile has its own device, binary sensor for direct sun, and six sensors. A profile named Home can have entities such as `binary_sensor.terrain_sun_home_direct_sun` and `sensor.terrain_sun_home_direct_duration`. Renaming the profile keeps those IDs.
+
+When upgrading from a version that supported one profile, Terrain Sun names the existing profile **Home**, or **Hjemme** if Home Assistant is set to Norwegian. Sensors receive profile-specific entity IDs. Update any references to the old IDs in automations and dashboards.
+
+## Cards
+
+| Card | What it shows | YAML type |
+|---|---|---|
+| **Sun today** | Day timeline, periods of direct sun, daylight duration, terrain shade, and light phases for the selected date. The card opens on today's date and includes the current status and next transition. | `custom:terrain-sun-today` |
+| **Local horizon** | Terrain profile, Sun and Moon paths, and angles. Choose **Detail**, **360°**, **Sun path**, or **Moon path**. | `custom:terrain-sun-horizon` |
+| **Solar year** | Annual chart by clock time or duration, annual totals, upcoming solstices and equinoxes, the next date with a similar amount of direct sun, and evening sun at a selected time. | `custom:terrain-sun-year` |
+
+Each card has a **Language** setting in its editor. Norwegian is the default (`language: nb`). Choose **English** (`language: en`) for English card text and British date and number formats, or **Follow Home Assistant** (`language: auto`) for Norwegian or English based on your Home Assistant language. Integration menus and entity names follow the Home Assistant language.
+
+**Compare with** uses the same date or year for both profiles. **Sun today** shows two timelines against the same clock and the difference in direct-sun time. In **Detail** and **360°**, **Local horizon** overlays both terrain lines and shows the Sun's path for the main profile. **Sun path** and **Moon path** use two panels with identical axes. **Solar year** plots daily direct-sun duration for both profiles and compares their annual totals. On narrow cards, the profile values stack within each row.
+
+**Sun today** compares direct-sun duration with the day before, the day after, and the dates exactly seven days before and after the selected date.
+
+**Next day with this much sun** compares the selected day's direct-sun duration with the dates after the next solstice. It shows the date closest to the first return to roughly the same duration. If there is zero direct sun on the selected date, it shows the first upcoming day with direct sun within a year.
+
+**Annual totals** cover the selected calendar year. Potential direct sun assumes clear skies. The terrain shade share is the number of daylight hours blocked by terrain divided by the number of daylight hours with a clear horizon. The chart marks the year's solstices and equinoxes. The countdown counts local calendar days from today to the next occurrence of each event. Astronomy Engine calculates the dates, which are displayed in the Home Assistant time zone.
+
+You can also add cards using the YAML types in the table. Reload your Home Assistant tab after updating. The integration registers the card file automatically, including when you manage dashboard resources in YAML. You can keep an existing YAML entry for `/terrain_sun/terrain-sun.js` with `type: module`.
+
+### Local horizon settings
+
+| View | Chart extent |
+|---|---|
+| **Detail** | Terrain and the Sun's path around its highest point. |
+| **360°** | Terrain and the Sun's path around the entire compass. The vertical axis fits the terrain and the Sun's highest point. |
+| **Sun path** | The full path for the selected day, including the portion below the terrain. Both axes fit the path and the terrain visible in the chart. |
+| **Moon path** | Full paths of the Sun and Moon for the selected day. Both axes expand as needed. The Moon's path is purple. |
+
+The paths run from one local midnight to the next. Their start and end can appear at different points on the chart.
+
+**Show twilight** is available in all four views. It draws the bands within the chart's existing elevation range. The axes and paths keep their scale and position when you toggle it. The Sun's path shows the centre of the solar disc. Direct-sun periods are calculated using the upper limb.
+
+| Setting | YAML key | Default and behaviour |
+|---|---|---|
+| Chart height | `graph_height` | Tall (`tall`). Compact (`compact`) and Normal (`normal`) are also available. |
+| Lower and upper elevation limits | `min_elevation`, `max_elevation` | Apply in **Detail** and **360°**. Leave blank for automatic scaling. Set both limits to compare dates at the same scale. |
+| Initial view | `horizon_view` | Detail (`area`). The other options are 360° (`circle`), Sun path (`sun`), and Moon path (`moon`). Older cards with `fixed_sun: true` or `center_sun: true` open in **Sun path** when `horizon_view` is unset. |
+| Show twilight | `show_twilight` | Off when the card opens. The bands use the same astronomical thresholds and colours as **Solar year**. |
+| Show the Moon | `show_moon` | Off. Adds a marker for the Moon's current position on today's date when that position falls within the chart. **Moon path** shows the full path for the selected day independently of this setting. [Astronomy Engine](https://pypi.org/project/astronomy-engine/) calculates the lunar positions locally. |
+
+### Screenshots
+
+These cards use the [example profile from Øyer](examples/horizon.txt) and a flat profile at 0° for the same viewpoint. The screenshots show the Norwegian cards.
+
+#### Sun today
+
+<img src="docs/images/sol-i-dag.webp" width="600" alt="Two daily timelines with a shared clock and compared direct-sun periods">
+
+#### Local horizon
+
+<img src="docs/images/lokal-horisont.webp" width="600" alt="Local horizon with two terrain profiles on the same axes">
+
+#### Solar year
+
+<img src="docs/images/solaret.webp" width="600" alt="Solar year with two daily direct-sun curves and annual totals for both profiles">
+
+## Entities and calculations
+
+- **Direct sun** is on when the apparent upper solar limb clears the terrain. **Next direct sun transition** gives the timestamp of the first transition through the end of the next local day when one occurs.
+- Sensors report today's direct-sun duration and daylight duration with a clear horizon in minutes, along with the Sun's geometric elevation, azimuth, and the terrain elevation in the Sun's direction. Live readings update roughly once per minute.
+- Terrain angles are interpolated linearly around the compass. Solar position follows the NOAA/Meeus model. Direct sun uses the apparent upper limb with standard refraction and a solar radius of 0.26667°. Standard sunrise and sunset use a geometric solar elevation of −0.833°. Twilight thresholds are −6°, −12°, and −18°.
+- The model looks for crossings at one-minute intervals and refines crossing times to the nearest second. Short intervals can occur between the samples. Total direct-sun duration sums all visible periods in a day. Times are displayed locally, and durations use elapsed time.
+- Calculations describe terrain shade at the viewpoint. Permanent obstacles are included to the extent that they appear in the terrain profile. Observed sunshine also depends on cloud cover and local obstacles.
+
+The solar calculation is based on the [NOAA Solar Calculator](https://gml.noaa.gov/grad/solcalc/calcdetails.html). Use a horizon profile for the viewpoint you want to model.
+
+## Release notes
+
+Add user-facing notes in `docs/releases/v<VERSION>.md` when updating `version` in the manifest. The release workflow uses the same text for the Git tag and the GitHub release. [Published releases](https://github.com/stboee/ha-terrain-sun/releases)

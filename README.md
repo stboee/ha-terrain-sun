@@ -1,5 +1,7 @@
 # Terrain Sun
 
+[Read this guide in English](README.en.md)
+
 Se når terrenget slipper sola til der du bor. Én Home Assistant-integrasjon gir entiteter for direkte sol og tre dashboardkort. Beregningene kjører lokalt i Home Assistant.
 
 ## Installer i Home Assistant
@@ -32,6 +34,8 @@ Ved oppdatering fra versjoner med én profil blir terrengdataene lagt i **Hjemme
 | **Sol i dag** | Døgnstripe, solperioder, dagslengde, terrengskygge og lysfaser for valgt dato. Starter på dagens dato, som også viser status og neste overgang. | `custom:terrain-sun-today` |
 | **Lokal horisont** | Terrengprofil, sol- og månebaner og vinkelverdier. Velg mellom **Utsnitt**, **360°**, **Solbane** og **Månebane**. | `custom:terrain-sun-horizon` |
 | **Solåret** | Årsgraf i klokkeslett- og varighetsvisning, årssummer, neste solverv og jevndøgn, neste dato med tilsvarende soltid og kveldssol ved valgt klokkeslett. | `custom:terrain-sun-year` |
+
+Alle tre kortene har et **Språk**-valg i kortredigeringen. Norsk er standard (`language: nb`). Velg **English** (`language: en`) for engelske korttekster og britisk dato- og tallformat, eller **Følg Home Assistant** (`language: auto`) for norsk eller engelsk etter brukerspråket i Home Assistant. Integrasjonsmenyer og entitetsnavn følger språket i Home Assistant.
 
 Med **Sammenlign med** bruker begge profiler samme dato eller år. **Sol i dag** viser to døgnstriper på samme klokkeakse, tidspunkter og en forskjell i direkte soltid. **Lokal horisont** legger de to terrenglinjene oppå hverandre i **Utsnitt** og **360°**, med solbanen fra hovedprofilen. **Solbane** og **Månebane** viser to paneler med identiske akser. **Solåret** viser to kurver for daglig direkte soltid og sammenligner årssummene. På smale kort vises profilverdiene under hverandre innen hver rad.
 

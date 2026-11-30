@@ -7,6 +7,7 @@ const TYPES = {
 const WORDS = {
   no: {
     title: "Tittel", graphHeight: "Grafhøyde", compact: "Kompakt", normal: "Normal", tall: "Høy",
+    language: "Språk", norwegianDefault: "Norsk (standard)", followHomeAssistant: "Følg Home Assistant",
     profileChoice: "Profil", compareProfile: "Sammenlign med", followDefault: "Følg standardprofil", noComparison: "Ingen",
     directDifference: "Forskjell i direkte soltid", sameDuration: "Samme soltid", transition: "Neste overgang", dailySun: "Direkte sol per dag (timer)",
     minElevation: "Nedre gradgrense", maxElevation: "Øvre gradgrense", autoElevation: "La feltet stå tomt for automatisk skalering.",
@@ -37,14 +38,15 @@ const WORDS = {
   },
   en: {
     title: "Title", graphHeight: "Chart height", compact: "Compact", normal: "Normal", tall: "Tall",
+    language: "Language", norwegianDefault: "Norwegian (default)", followHomeAssistant: "Follow Home Assistant",
     profileChoice: "Profile", compareProfile: "Compare with", followDefault: "Follow default profile", noComparison: "None",
     directDifference: "Difference in direct sun", sameDuration: "Same duration", transition: "Next transition", dailySun: "Direct sun per day (hours)",
     minElevation: "Lower elevation limit", maxElevation: "Upper elevation limit", autoElevation: "Leave blank for automatic scaling.",
     horizonView: "Initial view", viewMode: "Chart view", invalidView: "Choose a valid initial view.",
     moonPath: "Moon path", showTwilight: "Show twilight", showMoon: "Show the moon", moon: "Moon",
-    sunCenter: "sun center", invalidHeight: "Choose Compact, Normal, or Tall.",
+    sunCenter: "solar centre", invalidHeight: "Choose Compact, Normal, or Tall.",
     invalidLimits: "Elevation limits must be between −90° and 90°, with the lower limit below the upper limit.",
-    direct: "Direct sun", terrain_shade: "Daylight in terrain shade", daylight: "Daylight with a clear horizon",
+    direct: "Direct sun", terrain_shade: "Daylight in terrain shade", daylight: "Daylight duration with a clear horizon",
     daylight_phase: "Daylight", civil: "Civil twilight", nautical: "Nautical twilight",
     astronomical: "Astronomical twilight", night: "Night", golden: "Golden hour",
     nextSun: "Next direct sun", nextShade: "Sun drops below terrain", noChange: "No transition through tomorrow",
@@ -59,7 +61,7 @@ const WORDS = {
     spring_equinox: "Spring equinox", summer_solstice: "Summer solstice", autumn_equinox: "Autumn equinox", winter_solstice: "Winter solstice",
     daySingle: "day", dayPlural: "days",
     evening: "Evening sun at", lastEvening: "Last date with direct sun at this time",
-    elevation: "Upper solar limb", terrain: "Terrain altitude", bearing: "Azimuth", profile: "Terrain profile",
+    elevation: "Upper solar limb", terrain: "Terrain elevation", bearing: "Azimuth", profile: "Terrain profile",
     sunPath: "Sun path", area: "Detail", circle: "360°", clock: "Clock times", duration: "Duration",
     year: "Year", date: "Date", graph: "Annual chart", dayTrack: "Day timeline", hour: "h", minute: "min",
     loading: "Calculating …", unavailable: "Data is unavailable. Check that Terrain Sun is set up.",
@@ -209,13 +211,22 @@ class SolarCard extends HTMLElement {
     const compareNames = nameOrder(pickerLanguage());
     const options = Object.entries(profiles ?? {})
       .sort(([a], [b]) => compareNames(a, b)).map(([label, value]) => ({ label, value }));
-    const schema = [{ name: "title", selector: { text: {} } }];
+    const schema = [
+      { name: "title", selector: { text: {} } },
+      {
+        name: "language", default: "nb", selector: { select: { mode: "dropdown", options: [
+          { value: "nb", label: words.norwegianDefault },
+          { value: "en", label: "English" },
+          { value: "auto", label: words.followHomeAssistant },
+        ] } },
+      },
+    ];
     if (options.length > 1) {
       schema.push(...[["profile", words.followDefault], ["compare_profile", words.noComparison]].map(([name, label]) => ({
         name, selector: { select: { mode: "dropdown", options: [{ value: "", label }, ...options] } },
       })));
     }
-    const labels = { title: words.title, profile: words.profileChoice, compare_profile: words.compareProfile };
+    const labels = { title: words.title, language: words.language, profile: words.profileChoice, compare_profile: words.compareProfile };
     return {
       schema,
       computeLabel: field => labels[field.name],
@@ -244,13 +255,21 @@ class SolarCard extends HTMLElement {
     const changed = this._hass?.connection !== hass.connection;
     const selector = this.catalogue?.selector;
     const profilesChanged = selector && this._hass?.states?.[selector] !== hass.states?.[selector];
+    const previousLanguage = this.lang;
     this._hass = hass;
-    const locale = hass.locale?.language ?? hass.language ?? "en";
-    this.lang = isNorwegian(locale) ? "no" : "en";
     if (this.isConnected && (changed || profilesChanged || (!this.data && !this.pending && !this.error))) this.refresh();
+    else if (previousLanguage !== this.lang) this.draw();
   }
 
-  get l() { return WORDS[this.lang ?? "en"]; }
+  get lang() {
+    const language = this.config?.language;
+    if (language === "en") return "en";
+    if (language === "auto") return isNorwegian(this._hass?.locale?.language ?? this._hass?.language ?? pickerLanguage()) ? "no" : "en";
+    return "no";
+  }
+
+  get l() { return WORDS[this.lang]; }
+  get locale() { return this.lang === "no" ? "nb-NO" : "en-GB"; }
 
   connectedCallback() {
     this.draw();
@@ -323,7 +342,7 @@ class SolarCard extends HTMLElement {
     if (this.catalogue.profiles.length === 1) return `<p class="profile-label">${escape(this.primary.name)}</p>`;
     const options = (current, profiles) => profiles.map(profile =>
       `<option value="${escape(profile.id)}" ${profile.id === current ? "selected" : ""}>${escape(profile.name)}</option>`).join("");
-    const compareNames = nameOrder(this._hass.locale?.language ?? this._hass.language);
+    const compareNames = nameOrder(this.locale);
     const profiles = this.catalogue.profiles.toSorted((a, b) => compareNames(a.name, b.name));
     const available = profiles.filter(profile => profile.id !== this.primary.id);
     const defaultName = this.catalogue.profiles.find(profile => profile.id === this.catalogue.default_profile).name;
@@ -351,13 +370,13 @@ class SolarCard extends HTMLElement {
 
   formatClock(timestamp, zone, end) {
     if (timestamp === end) return "24:00";
-    return new Intl.DateTimeFormat(this.lang === "no" ? "nb-NO" : "en-GB", {
+    return new Intl.DateTimeFormat(this.locale, {
       hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone,
     }).format(timestamp * 1000);
   }
 
   formatDate(value, includeYear = false) {
-    return new Intl.DateTimeFormat(this.lang === "no" ? "nb-NO" : "en-GB", {
+    return new Intl.DateTimeFormat(this.locale, {
       day: "numeric", month: "short", year: includeYear ? "numeric" : undefined, timeZone: "UTC",
     }).format(new Date(value + "T12:00:00Z"));
   }
@@ -412,7 +431,7 @@ class SolarCard extends HTMLElement {
     const content = this.error
       ? `<p class="statusbox">${this.l.unavailable}</p><button data-action="retry">${this.l.retry}</button>`
       : this.data ? this.renderData() : `<p class="statusbox">${this.l.loading}</p>`;
-    this.shadowRoot.innerHTML = `<style>${STYLES}</style><ha-card><div class="body">${content}</div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${STYLES}</style><ha-card lang="${this.locale}"><div class="body">${content}</div></ha-card>`;
   }
 }
 
@@ -786,7 +805,7 @@ class HorizonCard extends DatedCard {
     const other = this.comparison;
     const twilight = this.showTwilight && Array.isArray(phase_limits);
     const waitingForMoon = this.wantsMoonPath && (!this.data.moon_path || (other && !other.moon_path));
-    const degrees = value => new Intl.NumberFormat(this.lang === "no" ? "nb-NO" : "en",
+    const degrees = value => new Intl.NumberFormat(this.locale,
       { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(value) + "°";
     const angles = data => [degrees(data.azimuth), degrees(data.upper_limb), degrees(data.terrain)];
     const rows = [this.l.bearing, this.l.elevation, this.l.terrain];
@@ -959,7 +978,7 @@ class YearCard extends SolarCard {
     days.forEach((day, index) => {
       const month = Number(day.date.slice(5, 7));
       if (!day.date.endsWith("-01") || (!useEveryMonth && month % 2 === 0)) return;
-      const label = new Intl.DateTimeFormat(this.lang === "no" ? "nb-NO" : "en-GB", {
+      const label = new Intl.DateTimeFormat(this.locale, {
         month: "short", timeZone: "UTC",
       }).format(new Date(day.date + "T12:00:00Z"));
       months.push(`<text class="axis" x="${f(left + index * width + 2)}" y="${bottom + 20}">${escape(label)}</text>`);
@@ -999,10 +1018,9 @@ class YearCard extends SolarCard {
     const currentYear = Number(this.today.slice(0, 4));
     const yearOptions = [currentYear - 1, currentYear, currentYear + 1]
       .map(year => `<option ${year === this.year ? "selected" : ""}>${year}</option>`).join("");
-    const locale = this.lang === "no" ? "nb-NO" : "en-GB";
-    const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+    const numbers = new Intl.NumberFormat(this.locale, { maximumFractionDigits: 1 });
     const hours = seconds => `${numbers.format(seconds / 3600)} ${this.l.hour}`;
-    const percent = new Intl.NumberFormat(locale, {
+    const percent = new Intl.NumberFormat(this.locale, {
       style: "percent", maximumFractionDigits: 1,
     });
     const shade = data => hours(data.terrain_shade) + (data.daylight > 0 ? ` · ${percent.format(data.terrain_shade / data.daylight)}` : "");
@@ -1059,7 +1077,9 @@ for (const [type, component] of CARDS) {
         return `Terrain Sun · ${TYPES[type][isNorwegian(pickerLanguage()) ? 0 : 1]}`;
       },
       preview: true,
-      documentationURL: "https://github.com/stboee/ha-terrain-sun#kort",
+      get documentationURL() {
+        return `https://github.com/stboee/ha-terrain-sun${isNorwegian(pickerLanguage()) ? "#kort" : "/blob/main/README.en.md#cards"}`;
+      },
     });
   }
 }
