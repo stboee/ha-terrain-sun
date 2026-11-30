@@ -17,6 +17,7 @@ from astronomy import (
     Equator,
     Illumination,
     MoonPhase,
+    NextMoonQuarter,
     Observer,
     Refraction,
     SearchMoonQuarter,
@@ -27,6 +28,7 @@ from astronomy import Horizon as equatorial_to_horizontal
 
 SUN_RADIUS = 0.26667
 MOON_RADIUS_KM = 1737.4
+MOON_EVENT_KINDS = {0: "new_moon", 2: "full_moon"}
 SUNRISE = -0.833
 PHASE_LIMITS = (-18.0, -12.0, -6.0, SUNRISE)
 PHASES = ("night", "astronomical", "nautical", "civil", "daylight")
@@ -261,8 +263,26 @@ class SolarModel:
             "rising": after > before,
         }
 
+    @staticmethod
+    def moon_events(day: dict) -> dict:
+        """Find any new or full moon on the selected day and the next of each kind."""
+        start, end = day["start"], day["end"]
+        quarter = SearchMoonQuarter(_astronomy_time(datetime.fromtimestamp(start - 1, UTC)))
+        event = None
+        upcoming = {}
+        while True:
+            if kind := MOON_EVENT_KINDS.get(quarter.quarter):
+                stamp = quarter.time.Utc().replace(tzinfo=UTC).timestamp()
+                if stamp >= end:
+                    upcoming.setdefault(kind, stamp)
+                    if len(upcoming) == len(MOON_EVENT_KINDS):
+                        return {"event": event, "upcoming": upcoming}
+                elif stamp >= start:
+                    event = {"kind": kind, "time": stamp}
+            quarter = NextMoonQuarter(quarter)
+
     def moon_day(self, day: dict) -> dict:
-        """Find terrain visibility periods and any new or full moon on a local day."""
+        """Calculate the local day's lunar phase, terrain visibility and phase events."""
         start, end = day["start"], day["end"]
 
         def above_terrain(stamp: int) -> bool:
@@ -286,12 +306,7 @@ class SolarModel:
             periods.append((period_start, end))
 
         noon = datetime.combine(date.fromisoformat(day["date"]), time(12), self.zone)
-        quarter = SearchMoonQuarter(_astronomy_time(datetime.fromtimestamp(start - 1, UTC)))
-        stamp = quarter.time.Utc().replace(tzinfo=UTC).timestamp()
-        event = None
-        if quarter.quarter in (0, 2) and start <= stamp < end:
-            event = {"kind": "new_moon" if quarter.quarter == 0 else "full_moon", "time": stamp}
-        return {"noon": self.moon_phase(noon), "periods": periods, "event": event}
+        return {"noon": self.moon_phase(noon), "periods": periods, **self.moon_events(day)}
 
     def moon_path(self, start: int, end: int) -> list[list]:
         """Sample the Moon every five minutes through both local day boundaries."""

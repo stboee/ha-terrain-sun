@@ -298,8 +298,14 @@ async def _async_get_data(hass, connection, message):
             elif view == "now":
                 if day == today:
                     result = await runtime.async_current(now)
+                    if message.get("moon_details"):
+                        result["moon_details"] = await hass.async_add_executor_job(
+                            runtime.model.moon_events, result["day"]
+                        )
                 else:
                     result, _ = await runtime.async_daily(day)
+                    if message.get("moon_details"):
+                        result["moon_details"] = await runtime.async_moon_details(result["day"], None)
                 result["today"] = today.isoformat()
             else:
                 result = (

@@ -177,6 +177,33 @@ class SolarTest(unittest.TestCase):
         self.assertTrue(next_day["noon"]["waxing"])
         self.assertLess(next_day["noon"]["illuminated"], 0.01)
 
+    def test_upcoming_moon_events_are_first_of_each_kind_after_selected_day(self):
+        model = SolarModel(61.115, 10.466, FLAT, OSLO)
+        before = model.moon_events(model.day(date(2026, 11, 23)))
+        full_day = model.day(date(2026, 11, 24))
+        on_full = model.moon_events(full_day)
+        self.assertIsNone(before["event"])
+        self.assertEqual(on_full["event"]["kind"], "full_moon")
+        self.assertLess(abs(before["upcoming"]["full_moon"] - on_full["event"]["time"]), 2)
+
+        # US Naval Observatory primary phases for 2026, in UTC.
+        references = {
+            "new_moon": datetime(2026, 12, 9, 0, 52, tzinfo=UTC),
+            "full_moon": datetime(2026, 12, 24, 1, 28, tzinfo=UTC),
+        }
+        self.assertEqual(on_full["upcoming"].keys(), references.keys())
+        for kind, reference in references.items():
+            with self.subTest(kind=kind):
+                stamp = on_full["upcoming"][kind]
+                self.assertGreaterEqual(stamp, full_day["end"])
+                self.assertLess(abs(stamp - reference.timestamp()), 120)
+
+        new_day = model.day(date(2026, 12, 9))
+        on_new = model.moon_events(new_day)
+        self.assertEqual(on_new["event"]["kind"], "new_moon")
+        self.assertGreaterEqual(on_new["upcoming"]["new_moon"], new_day["end"])
+        self.assertEqual(datetime.fromtimestamp(on_new["upcoming"]["new_moon"], OSLO).year, 2027)
+
     def test_ridge_splits_direct_sun(self):
         horizon = Horizon(
             (0, 130, 155, 175, 185, 205, 230, 315), (1, 1, 1, 60, 60, 1, 1, 1)

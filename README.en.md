@@ -31,15 +31,15 @@ When upgrading from a version that supported one profile, Terrain Sun names the 
 
 | Card | What it shows | YAML type |
 |---|---|---|
-| **Sun today** | Day timeline, periods of direct sun, daylight duration, terrain shade, and light phases for the selected date. The card opens on today's date and includes the current status and next transition. | `custom:terrain-sun-today` |
+| **Sun and moon today** | Day timeline, periods of direct sun, daylight duration, terrain shade, light phases, and moon conditions for the selected date. The card opens on today's date with the current solar status and next transition. | `custom:terrain-sun-today` |
 | **Local horizon** | Terrain profile, Sun and Moon paths, and angles. Choose **Detail**, **360°**, **Sun path**, or **Moon path**. | `custom:terrain-sun-horizon` |
 | **Solar year** | Annual chart by clock time or duration, annual totals, upcoming solstices and equinoxes, the next date with a similar amount of direct sun, and evening sun at a selected time. | `custom:terrain-sun-year` |
 
 Each card has a **Language** setting in its editor. **Auto** (`language: auto`) is the default. It uses Norwegian when your Home Assistant language is Norwegian and English otherwise. Choose **English** (`language: en`) or **Norwegian** (`language: nb`) to override the language per card. Integration menus and entity names follow the Home Assistant language.
 
-**Compare with** uses the same date or year for both profiles. **Sun today** shows two timelines against the same clock and the difference in direct-sun time. In **Detail** and **360°**, **Local horizon** overlays both terrain lines and shows the Sun's path for the main profile. **Sun path** and **Moon path** use two panels with identical axes. **Solar year** plots daily direct-sun duration for both profiles and compares their annual totals. On narrow cards, the profile values stack within each row.
+**Compare with** uses the same date or year for both profiles. **Sun and moon today** shows two timelines against the same clock and the difference in direct-sun time. In **Detail** and **360°**, **Local horizon** overlays both terrain lines and shows the Sun's path for the main profile. **Sun path** and **Moon path** use two panels with identical axes. **Solar year** plots daily direct-sun duration for both profiles and compares their annual totals. On narrow cards, the profile values stack within each row.
 
-**Sun today** compares direct-sun duration with the day before, the day after, and the dates exactly seven days before and after the selected date.
+**Sun and moon today** compares direct-sun duration with the day before, the day after, and the dates exactly seven days before and after the selected date. **Moon conditions** always displays the dates and local times of the next full moon and new moon after the selected calendar day. For dates other than today, it also shows the lunar phase and illuminated fraction at local noon, the periods above terrain, and the time of any full moon or new moon on that date. When comparing profiles, lunar periods are shown for both profiles.
 
 **Next day with this much sun** compares the selected day's direct-sun duration with the dates after the next solstice. It shows the date closest to the first return to roughly the same duration. If there is zero direct sun on the selected date, it shows the first upcoming day with direct sun within a year.
 
@@ -70,15 +70,15 @@ The paths run from one local midnight to the next. Their start and end can appea
 
 When you view one profile with **Show the moon** or **Moon path**, today's view shows the Sun and Moon side by side. **Terrain elevation** is the angle to the terrain horizon at the azimuth in that column. **Above terrain now** indicates whether the upper limb reaches above the terrain in that direction.
 
-**Moon conditions** shows how much of the lunar disc is illuminated, whether the Moon is waxing or waning, and when its upper limb is above the terrain. Today's view also shows whether the Moon is rising or setting. Other dates use the phase at local noon. When a new or full moon occurs on the selected date, the card shows the time of the event.
+For today's date, **Moon conditions** shows the illuminated fraction of the lunar disc, whether the Moon is waxing or waning and rising or setting, and when its upper limb is above the terrain. If a new or full moon occurs today, the card shows the time of the event.
 
 ### Screenshots
 
 These cards use the [example profile from Øyer](examples/horizon.txt) and a flat profile at 0° for the same viewpoint. The screenshots show the Norwegian cards.
 
-#### Sun today
+#### Sun and moon today
 
-<img src="docs/images/sol-i-dag.webp" width="600" alt="Two daily timelines with a shared clock and compared direct-sun periods">
+<img src="docs/images/sol-i-dag.webp" width="600" alt="Sun and moon conditions for Bokfinkvegen and a flat horizon, with dates for the next full and new moons">
 
 #### Local horizon
 

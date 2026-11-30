@@ -1,6 +1,6 @@
 /* Terrain Sun dashboard cards. Chart geometry is based on the server model. */
 const TYPES = {
-  "terrain-sun-today": ["Sol i dag", "Sun today"],
+  "terrain-sun-today": ["Sol og måne i dag", "Sun and moon today"],
   "terrain-sun-horizon": ["Lokal horisont", "Local horizon"],
   "terrain-sun-year": ["Solåret", "Solar year"],
 };
@@ -18,6 +18,7 @@ const WORDS = {
     moonPhase: "Månefase nå", moonPhaseAtNoon: "Månefase kl. 12", illuminated: "belyst",
     waxing: "Tiltakende", waning: "Avtakende", moonMovement: "Månens bevegelse", rising: "Stiger", setting: "Synker",
     moonPeriods: "Måneperioder over terrenget", noMoonPeriods: "Ingen", new_moon: "Nymåne", full_moon: "Fullmåne",
+    nextNewMoon: "Neste nymåne", nextFullMoon: "Neste fullmåne",
     sunCenter: "solsentrum", invalidHeight: "Velg Kompakt, Normal eller Høy.",
     invalidLimits: "Gradgrensene må være mellom −90° og 90°, med nedre grense under øvre grense.",
     direct: "Direkte sol", terrain_shade: "Dagslys i terrengskygge", daylight: "Dagslengde ved fri horisont",
@@ -54,6 +55,7 @@ const WORDS = {
     moonPhase: "Moon phase now", moonPhaseAtNoon: "Moon phase at noon", illuminated: "illuminated",
     waxing: "Waxing", waning: "Waning", moonMovement: "Moon movement", rising: "Rising", setting: "Setting",
     moonPeriods: "Moon periods above terrain", noMoonPeriods: "None", new_moon: "New moon", full_moon: "Full moon",
+    nextNewMoon: "Next new moon", nextFullMoon: "Next full moon",
     sunCenter: "solar centre", invalidHeight: "Choose Compact, Normal, or Tall.",
     invalidLimits: "Elevation limits must be between −90° and 90°, with the lower limit below the upper limit.",
     direct: "Direct sun", terrain_shade: "Daylight in terrain shade", daylight: "Daylight duration with a clear horizon",
@@ -315,9 +317,11 @@ class SolarCard extends HTMLElement {
     if (secondary && (view === "now" || view === "horizon") && !args.date) args = { ...args, date: catalogue.today };
     if (secondary && view === "year" && !args.year) args = { ...args, year: Number(catalogue.today.slice(0, 4)) };
     const { moon_details, ...params } = args;
+    const includeMoonDetails = moon_details && (view !== "horizon"
+      || (!secondary && (!params.date || params.date === catalogue.today)));
     const read = profile => request(this._hass, view, {
       ...params, profile_id: profile.id,
-      ...(!secondary && moon_details && { moon_details }),
+      ...(includeMoonDetails && { moon_details }),
     });
     const [data, comparison] = await Promise.all([read(primary), secondary ? read(secondary) : null]);
     return { data, comparison, catalogue, primary, secondary, followsDefault: primary.id !== requested };
@@ -462,6 +466,15 @@ class DatedCard extends SolarCard {
     return [`${year - 5}-01-01`, `${year + 5}-12-31`];
   }
 
+  formatMoonPhase({ illuminated, waxing }) {
+    const percent = new Intl.NumberFormat(this.locale, { style: "percent", maximumFractionDigits: 1 }).format(illuminated);
+    return `${waxing ? this.l.waxing : this.l.waning} · ${percent} ${this.l.illuminated}`;
+  }
+
+  formatMoonPeriods({ day, zone, moon_details: { periods } }) {
+    return periods.length ? this.formatPeriods(periods, day, zone) : this.l.noMoonPeriods;
+  }
+
   async selectDate(date, action) {
     const selected = date === this.data.today ? null : date;
     if (selected === this.selectedDate) return;
@@ -495,7 +508,10 @@ class TodayCard extends DatedCard {
   getCardSize() { return 5; }
 
   async load() {
-    return this.loadProfiles("now", this.selectedDate ? { date: this.selectedDate } : {});
+    return this.loadProfiles("now", {
+      ...(this.selectedDate && { date: this.selectedDate }),
+      moon_details: true,
+    });
   }
 
   dailyRows(data) {
@@ -533,6 +549,27 @@ class TodayCard extends DatedCard {
     return [...phases, [this.l.golden, this.formatPeriods(day.golden, day, zone)]];
   }
 
+  renderMoonDetails() {
+    const { day, today, zone, moon_details } = this.data;
+    if (!moon_details?.upcoming) return "";
+    const { event, noon, upcoming } = moon_details;
+    const dateAndTime = stamp => `${this.formatDate(localDate(stamp * 1000, zone), true)} · ${this.formatClock(stamp, zone)}`;
+    const rows = [];
+    let comparisonPeriods = "";
+    if (day.date !== today) {
+      rows.push(row(this.l.moonPhaseAtNoon, this.formatMoonPhase(noon)));
+      if (event) rows.push(row(this.l[event.kind], this.formatClock(event.time, zone)));
+      const periods = this.formatMoonPeriods(this.data);
+      if (this.comparison?.moon_details?.periods) {
+        comparisonPeriods = this.comparisonTable([
+          [this.l.moonPeriods, periods, this.formatMoonPeriods(this.comparison)],
+        ], this.l.moonPeriods);
+      } else rows.push(row(this.l.moonPeriods, periods));
+    }
+    rows.push(row(this.l.nextFullMoon, dateAndTime(upcoming.full_moon)), row(this.l.nextNewMoon, dateAndTime(upcoming.new_moon)));
+    return `<section><h3 class="profile-heading">${this.l.moonDetails}</h3><dl>${rows.join("")}</dl>${comparisonPeriods}</section>`;
+  }
+
   renderData() {
     const { day, today } = this.data;
     const opened = this.shadowRoot.querySelector("details")?.open;
@@ -560,7 +597,8 @@ class TodayCard extends DatedCard {
       ${this.profileControls()}
       ${this.dateControls(this.selectedDate ?? today, ...this.dateBounds())}
       ${chart(this.data, this.primary, !other)}${other ? chart(other, this.secondary, true) : ""}
-      ${values}<details ${opened ? "open" : ""}><summary>${this.l.phases}</summary>${phaseValues}</details>`;
+      ${values}<details ${opened ? "open" : ""}><summary>${this.l.phases}</summary>${phaseValues}</details>
+      ${this.renderMoonDetails()}`;
   }
 }
 
@@ -705,8 +743,9 @@ class HorizonCard extends DatedCard {
         if (action === this.mode) return;
         this.mode = action;
       } else this.showTwilight = !this.showTwilight;
-      if (modeButton && this.wantsMoonPath && (!this.data.moon_path
-        || (this.comparison ? !this.comparison.moon_path : !this.data.moon_details))) this.refresh();
+      const waitingForMoon = !this.data.moon_path || (this.comparison ? !this.comparison.moon_path
+        : this.data.day.date === this.data.today && !this.data.moon_details);
+      if (modeButton && this.wantsMoonPath && waitingForMoon) this.refresh();
       else this.draw();
     } else super.handleClick(event);
   }
@@ -842,16 +881,13 @@ class HorizonCard extends DatedCard {
   }
 
   renderMoonDetails() {
-    const { day, zone, moon_details } = this.data;
-    if (this.comparison || !this.wantsMoonDetails || !moon_details) return "";
-    const { current, noon, periods, event } = moon_details;
-    const { illuminated, waxing } = current ?? noon;
-    const percent = new Intl.NumberFormat(this.locale, { style: "percent", maximumFractionDigits: 1 }).format(illuminated);
-    const phase = `${waxing ? this.l.waxing : this.l.waning} · ${percent} ${this.l.illuminated}`;
+    const { day, today, zone, moon_details } = this.data;
+    if (day.date !== today || this.comparison || !this.wantsMoonDetails || !moon_details?.current) return "";
+    const { current, event } = moon_details;
     return `<section><h3 class="profile-heading">${this.l.moonDetails}</h3><dl>
-      ${row(current ? this.l.moonPhase : this.l.moonPhaseAtNoon, phase)}
-      ${current ? row(this.l.moonMovement, current.rising ? this.l.rising : this.l.setting) : ""}
-      ${row(this.l.moonPeriods, periods.length ? this.formatPeriods(periods, day, zone) : this.l.noMoonPeriods)}
+      ${row(this.l.moonPhase, this.formatMoonPhase(current))}
+      ${row(this.l.moonMovement, current.rising ? this.l.rising : this.l.setting)}
+      ${row(this.l.moonPeriods, this.formatMoonPeriods(this.data))}
       ${event ? row(this.l[event.kind], this.formatClock(event.time, zone)) : ""}
     </dl></section>`;
   }
