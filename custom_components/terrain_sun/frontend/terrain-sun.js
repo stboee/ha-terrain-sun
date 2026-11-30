@@ -7,12 +7,17 @@ const TYPES = {
 const WORDS = {
   no: {
     title: "Tittel", graphHeight: "Grafhøyde", compact: "Kompakt", normal: "Normal", tall: "Høy",
-    language: "Språk", norwegianDefault: "Norsk (standard)", followHomeAssistant: "Følg Home Assistant",
+    language: "Språk", norwegian: "Norsk", followHomeAssistant: "Auto (følg Home Assistant)",
     profileChoice: "Profil", compareProfile: "Sammenlign med", followDefault: "Følg standardprofil", noComparison: "Ingen",
     directDifference: "Forskjell i direkte soltid", sameDuration: "Samme soltid", transition: "Neste overgang", dailySun: "Direkte sol per dag (timer)",
     minElevation: "Nedre gradgrense", maxElevation: "Øvre gradgrense", autoElevation: "La feltet stå tomt for automatisk skalering.",
     horizonView: "Startvisning", viewMode: "Grafvisning", invalidView: "Velg en gyldig startvisning.",
     moonPath: "Månebane", showTwilight: "Vis skumring", showMoon: "Vis månen", moon: "Månen",
+    sunColumn: "sol", moonColumn: "måne", sunAndMoon: "Sol og måne nå", moonDetails: "Måneforhold",
+    upperLimb: "Høyde, øvre rand", aboveTerrain: "Over terrenget nå", yes: "Ja", no: "Nei",
+    moonPhase: "Månefase nå", moonPhaseAtNoon: "Månefase kl. 12", illuminated: "belyst",
+    waxing: "Tiltakende", waning: "Avtakende", moonMovement: "Månens bevegelse", rising: "Stiger", setting: "Synker",
+    moonPeriods: "Måneperioder over terrenget", noMoonPeriods: "Ingen", new_moon: "Nymåne", full_moon: "Fullmåne",
     sunCenter: "solsentrum", invalidHeight: "Velg Kompakt, Normal eller Høy.",
     invalidLimits: "Gradgrensene må være mellom −90° og 90°, med nedre grense under øvre grense.",
     direct: "Direkte sol", terrain_shade: "Dagslys i terrengskygge", daylight: "Dagslengde ved fri horisont",
@@ -38,12 +43,17 @@ const WORDS = {
   },
   en: {
     title: "Title", graphHeight: "Chart height", compact: "Compact", normal: "Normal", tall: "Tall",
-    language: "Language", norwegianDefault: "Norwegian (default)", followHomeAssistant: "Follow Home Assistant",
+    language: "Language", norwegian: "Norwegian", followHomeAssistant: "Auto (follow Home Assistant)",
     profileChoice: "Profile", compareProfile: "Compare with", followDefault: "Follow default profile", noComparison: "None",
     directDifference: "Difference in direct sun", sameDuration: "Same duration", transition: "Next transition", dailySun: "Direct sun per day (hours)",
     minElevation: "Lower elevation limit", maxElevation: "Upper elevation limit", autoElevation: "Leave blank for automatic scaling.",
     horizonView: "Initial view", viewMode: "Chart view", invalidView: "Choose a valid initial view.",
     moonPath: "Moon path", showTwilight: "Show twilight", showMoon: "Show the moon", moon: "Moon",
+    sunColumn: "sun", moonColumn: "moon", sunAndMoon: "Sun and moon now", moonDetails: "Moon conditions",
+    upperLimb: "Upper limb elevation", aboveTerrain: "Above terrain now", yes: "Yes", no: "No",
+    moonPhase: "Moon phase now", moonPhaseAtNoon: "Moon phase at noon", illuminated: "illuminated",
+    waxing: "Waxing", waning: "Waning", moonMovement: "Moon movement", rising: "Rising", setting: "Setting",
+    moonPeriods: "Moon periods above terrain", noMoonPeriods: "None", new_moon: "New moon", full_moon: "Full moon",
     sunCenter: "solar centre", invalidHeight: "Choose Compact, Normal, or Tall.",
     invalidLimits: "Elevation limits must be between −90° and 90°, with the lower limit below the upper limit.",
     direct: "Direct sun", terrain_shade: "Daylight in terrain shade", daylight: "Daylight duration with a clear horizon",
@@ -214,10 +224,10 @@ class SolarCard extends HTMLElement {
     const schema = [
       { name: "title", selector: { text: {} } },
       {
-        name: "language", default: "nb", selector: { select: { mode: "dropdown", options: [
-          { value: "nb", label: words.norwegianDefault },
-          { value: "en", label: "English" },
+        name: "language", default: "auto", selector: { select: { mode: "dropdown", options: [
           { value: "auto", label: words.followHomeAssistant },
+          { value: "en", label: "English" },
+          { value: "nb", label: words.norwegian },
         ] } },
       },
     ];
@@ -264,8 +274,8 @@ class SolarCard extends HTMLElement {
   get lang() {
     const language = this.config?.language;
     if (language === "en") return "en";
-    if (language === "auto") return isNorwegian(this._hass?.locale?.language ?? this._hass?.language ?? pickerLanguage()) ? "no" : "en";
-    return "no";
+    if (language === "nb") return "no";
+    return isNorwegian(this._hass?.locale?.language ?? this._hass?.language ?? pickerLanguage()) ? "no" : "en";
   }
 
   get l() { return WORDS[this.lang]; }
@@ -304,7 +314,11 @@ class SolarCard extends HTMLElement {
     const secondary = catalogue.profiles.find(profile => profile.id === compare && profile.id !== primary.id);
     if (secondary && (view === "now" || view === "horizon") && !args.date) args = { ...args, date: catalogue.today };
     if (secondary && view === "year" && !args.year) args = { ...args, year: Number(catalogue.today.slice(0, 4)) };
-    const read = profile => request(this._hass, view, { ...args, profile_id: profile.id });
+    const { moon_details, ...params } = args;
+    const read = profile => request(this._hass, view, {
+      ...params, profile_id: profile.id,
+      ...(!secondary && moon_details && { moon_details }),
+    });
     const [data, comparison] = await Promise.all([read(primary), secondary ? read(secondary) : null]);
     return { data, comparison, catalogue, primary, secondary, followsDefault: primary.id !== requested };
   }
@@ -354,8 +368,8 @@ class SolarCard extends HTMLElement {
     </div>`;
   }
 
-  comparisonTable(rows, label = this.l.compareProfile) {
-    const names = [escape(this.primary.name), escape(this.secondary.name)];
+  comparisonTable(rows, label = this.l.compareProfile, headings = [this.primary.name, this.secondary.name]) {
+    const names = headings.map(escape);
     return `<table class="compare-table" aria-label="${label}"><thead><tr><th scope="col" aria-label="${label}"></th>${names.map(name =>
       `<th scope="col">${name}</th>`).join("")}</tr></thead><tbody>${rows.map(([heading, a, b]) =>
       `<tr><th scope="row">${heading}</th>${[a, b].map((value, index) =>
@@ -648,6 +662,7 @@ class HorizonCard extends DatedCard {
   get view() { return "horizon"; }
   get graphSize() { return horizonHeights[this.config?.graph_height ?? "tall"]; }
   get wantsMoonPath() { return this.mode === "moon"; }
+  get wantsMoonDetails() { return this.config.show_moon || this.wantsMoonPath; }
   getCardSize() { return this.graphSize.card; }
 
   setConfig(config) {
@@ -678,6 +693,7 @@ class HorizonCard extends DatedCard {
       ...(this.selectedDate && { date: this.selectedDate }),
       moon: this.config.show_moon,
       ...(this.wantsMoonPath && { moon_path: true }),
+      ...(this.wantsMoonDetails && { moon_details: true }),
     });
   }
 
@@ -689,7 +705,8 @@ class HorizonCard extends DatedCard {
         if (action === this.mode) return;
         this.mode = action;
       } else this.showTwilight = !this.showTwilight;
-      if (modeButton && this.wantsMoonPath && (!this.data.moon_path || (this.comparison && !this.comparison.moon_path))) this.refresh();
+      if (modeButton && this.wantsMoonPath && (!this.data.moon_path
+        || (this.comparison ? !this.comparison.moon_path : !this.data.moon_details))) this.refresh();
       else this.draw();
     } else super.handleClick(event);
   }
@@ -800,18 +817,50 @@ class HorizonCard extends DatedCard {
     </svg>`;
   }
 
+  renderConditions() {
+    const { day, today, moon_details } = this.data;
+    if (day.date !== today) return "";
+    const format = new Intl.NumberFormat(this.locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+    const degrees = value => format.format(value) + "°";
+    const angles = data => [degrees(data.azimuth), degrees(data.upper_limb), degrees(data.terrain)];
+    const solar = angles(this.data);
+    const moon = this.wantsMoonDetails && moon_details?.current;
+    if (moon && !this.comparison) {
+      const lunar = angles(moon);
+      const answer = above => above ? this.l.yes : this.l.no;
+      return this.comparisonTable([
+        ...[this.l.bearing, this.l.upperLimb, this.l.terrain].map((label, i) => [label, solar[i], lunar[i]]),
+        [this.l.aboveTerrain, answer(this.data.direct), answer(moon.above_terrain)],
+      ], this.l.sunAndMoon, [this.l.sunColumn, this.l.moonColumn].map(body => `${this.primary.name} – ${body}`));
+    }
+    const rows = [this.l.bearing, this.l.elevation, this.l.terrain];
+    if (this.comparison) {
+      const other = angles(this.comparison);
+      return this.comparisonTable(rows.map((label, i) => [label, solar[i], other[i]]));
+    }
+    return `<dl>${rows.map((label, i) => row(label, solar[i])).join("")}</dl>`;
+  }
+
+  renderMoonDetails() {
+    const { day, zone, moon_details } = this.data;
+    if (this.comparison || !this.wantsMoonDetails || !moon_details) return "";
+    const { current, noon, periods, event } = moon_details;
+    const { illuminated, waxing } = current ?? noon;
+    const percent = new Intl.NumberFormat(this.locale, { style: "percent", maximumFractionDigits: 1 }).format(illuminated);
+    const phase = `${waxing ? this.l.waxing : this.l.waning} · ${percent} ${this.l.illuminated}`;
+    return `<section><h3 class="profile-heading">${this.l.moonDetails}</h3><dl>
+      ${row(current ? this.l.moonPhase : this.l.moonPhaseAtNoon, phase)}
+      ${current ? row(this.l.moonMovement, current.rising ? this.l.rising : this.l.setting) : ""}
+      ${row(this.l.moonPeriods, periods.length ? this.formatPeriods(periods, day, zone) : this.l.noMoonPeriods)}
+      ${event ? row(this.l[event.kind], this.formatClock(event.time, zone)) : ""}
+    </dl></section>`;
+  }
+
   renderData() {
     const { day, today, phase_limits } = this.data;
     const other = this.comparison;
     const twilight = this.showTwilight && Array.isArray(phase_limits);
     const waitingForMoon = this.wantsMoonPath && (!this.data.moon_path || (other && !other.moon_path));
-    const degrees = value => new Intl.NumberFormat(this.locale,
-      { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(value) + "°";
-    const angles = data => [degrees(data.azimuth), degrees(data.upper_limb), degrees(data.terrain)];
-    const rows = [this.l.bearing, this.l.elevation, this.l.terrain];
-    const live = day.date === today
-      ? (other ? this.comparisonTable(rows.map((label, i) => [label, angles(this.data)[i], angles(other)[i]]))
-        : `<dl>${rows.map((label, i) => row(label, angles(this.data)[i])).join("")}</dl>`) : "";
     const pairedPaths = other && (this.mode === "sun" || this.wantsMoonPath);
     const overlay = other && !pairedPaths;
     const legend = `<div class="legend"><span><i class="tone-direct"></i>${this.l.direct}</span>${overlay ? "" : `<span><i class="tone-nautical"></i>${this.l.profile}</span>`}
@@ -835,7 +884,8 @@ class HorizonCard extends DatedCard {
         ${toggler("show-twilight", this.l.showTwilight, this.showTwilight)}</div>
       ${this.dateControls(this.selectedDate ?? today, ...this.dateBounds())}
       ${plot}
-      ${live}`;
+      ${this.renderConditions()}
+      ${this.renderMoonDetails()}`;
   }
 }
 

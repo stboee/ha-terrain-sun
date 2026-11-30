@@ -1,7 +1,7 @@
 """Regression tests for the solar model and local-day partition."""
 
 import unittest
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 from custom_components.terrain_sun.engine import (
@@ -124,11 +124,58 @@ class SolarTest(unittest.TestCase):
                 self.assertEqual([point[0] for point in path], list(range(start, end + 1, 300)))
                 self.assertEqual(len(path), hours * 12 + 1)
                 stamp, azimuth, elevation = path[len(path) // 2]
+                position = model.moon_position(datetime.fromtimestamp(stamp, OSLO))
                 self.assertEqual(
-                    {"azimuth": azimuth, "elevation": elevation},
-                    model.moon_position(datetime.fromtimestamp(stamp, OSLO)),
+                    (azimuth, elevation), (position["azimuth"], position["elevation"])
                 )
                 self.assertTrue(all(0 <= point[1] < 360 and abs(point[2]) <= 90 for point in path))
+
+    def test_ridge_splits_moon_periods_at_upper_limb_crossings(self):
+        ridge = Horizon((0, 130, 160, 175, 185, 200, 230, 315), (0, 0, 0, 50, 50, 0, 0, 0))
+        model = SolarModel(61.115, 10.466, ridge, OSLO)
+        selected = date(2026, 11, 9)
+        day = model.day(selected)
+        periods = model.moon_day(day)["periods"]
+        self.assertEqual(len(periods), 2)
+        self.assertLess(periods[0][1], periods[1][0])
+        for start, end in periods:
+            start_pos = model.moon_position(datetime.fromtimestamp(start, OSLO))
+            self.assertTrue(start_pos["above_terrain"])
+            self.assertEqual(start_pos["terrain"], ridge.at(start_pos["azimuth"]))
+            self.assertGreater(start_pos["upper_limb"], start_pos["elevation"])
+            for stamp in (start - 1, end):
+                self.assertFalse(model.moon_position(datetime.fromtimestamp(stamp, OSLO))["above_terrain"])
+        for hour, rising in ((10, True), (14, False)):
+            position = model.moon_current(datetime(2026, 11, 9, hour, tzinfo=OSLO))
+            self.assertEqual(position["rising"], rising)
+
+    def test_moon_periods_respect_local_midnights_when_visible_all_day(self):
+        low = Horizon(FLAT.bearings, (-90,) * 4)
+        model = SolarModel(61.115, 10.466, low, OSLO)
+        for selected, hours in ((date(2026, 3, 29), 23), (date(2026, 10, 25), 25)):
+            with self.subTest(day=selected):
+                day = model.day(selected)
+                start, end = day["start"], day["end"]
+                self.assertEqual(end - start, hours * 3600)
+                self.assertEqual(model.moon_day(day)["periods"], [(start, end)])
+
+    def test_new_and_full_moon_use_local_day_of_phase_event(self):
+        # US Naval Observatory primary phases for 2026, in UTC.
+        west = SolarModel(61.115, 10.466, FLAT, ZoneInfo("America/Los_Angeles"))
+        north = SolarModel(61.115, 10.466, FLAT, OSLO)
+        cases = (
+            (west, date(2026, 11, 8), "new_moon", datetime(2026, 11, 9, 7, 2, tzinfo=UTC)),
+            (north, date(2026, 11, 24), "full_moon", datetime(2026, 11, 24, 14, 53, tzinfo=UTC)),
+        )
+        for model, selected, kind, reference in cases:
+            with self.subTest(day=selected):
+                event = model.moon_day(model.day(selected))["event"]
+                self.assertEqual(event["kind"], kind)
+                self.assertLess(abs(event["time"] - reference.timestamp()), 120)
+        next_day = west.moon_day(west.day(date(2026, 11, 9)))
+        self.assertIsNone(next_day["event"])
+        self.assertTrue(next_day["noon"]["waxing"])
+        self.assertLess(next_day["noon"]["illuminated"], 0.01)
 
     def test_ridge_splits_direct_sun(self):
         horizon = Horizon(

@@ -5,15 +5,28 @@ from __future__ import annotations
 import math
 import re
 from bisect import bisect_right
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from itertools import pairwise
 from zoneinfo import ZoneInfo
 
-from astronomy import Body, Equator, Observer, Refraction, Seasons, Time
+from astronomy import (
+    KM_PER_AU,
+    Body,
+    Equator,
+    Illumination,
+    MoonPhase,
+    Observer,
+    Refraction,
+    SearchMoonQuarter,
+    Seasons,
+    Time,
+)
 from astronomy import Horizon as equatorial_to_horizontal
 
 SUN_RADIUS = 0.26667
+MOON_RADIUS_KM = 1737.4
 SUNRISE = -0.833
 PHASE_LIMITS = (-18.0, -12.0, -6.0, SUNRISE)
 PHASES = ("night", "astronomical", "nautical", "civil", "daylight")
@@ -138,6 +151,29 @@ def _solar_elements(timestamp: float) -> tuple[float, float, float, float, float
     return mean_longitude, anomaly, eccentricity, longitude, obliquity
 
 
+def _astronomy_time(instant: datetime) -> Time:
+    utc = instant.astimezone(UTC)
+    return Time.Make(
+        utc.year,
+        utc.month,
+        utc.day,
+        utc.hour,
+        utc.minute,
+        utc.second + utc.microsecond / 1_000_000,
+    )
+
+
+def _crossing(left: int, right: int, is_above: Callable[[int], bool], above: bool) -> int:
+    """Locate a bracketed threshold crossing to one second."""
+    while right - left > 1:
+        middle = (left + right) // 2
+        if is_above(middle) == above:
+            left = middle
+        else:
+            right = middle
+    return right
+
+
 class SolarModel:
     """NOAA/Meeus solar position and daily crossings in elapsed UTC seconds."""
 
@@ -148,6 +184,7 @@ class SolarModel:
         self.longitude = longitude
         self.horizon = horizon
         self.zone = zone
+        self._observer = Observer(latitude, longitude)
         self._sin_latitude = math.sin(math.radians(latitude))
         self._cos_latitude = math.cos(math.radians(latitude))
 
@@ -188,19 +225,73 @@ class SolarModel:
 
     def moon_position(self, now: datetime) -> dict:
         """Calculate the apparent position of the Moon for this horizon profile."""
-        observer = Observer(self.latitude, self.longitude)
-        utc = now.astimezone(UTC)
-        instant = Time.Make(
-            utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second
-        )
-        equator = Equator(Body.Moon, instant, observer, ofdate=True, aberration=True)
+        instant = _astronomy_time(now)
+        equator = Equator(Body.Moon, instant, self._observer, ofdate=True, aberration=True)
         moon = equatorial_to_horizontal(
-            instant, observer, equator.ra, equator.dec, Refraction.Normal
+            instant, self._observer, equator.ra, equator.dec, Refraction.Normal
         )
+        angular_radius = math.degrees(math.asin(MOON_RADIUS_KM / (equator.dist * KM_PER_AU)))
+        upper_limb = min(90, moon.altitude + angular_radius)
+        terrain = self.horizon.at(moon.azimuth)
         return {
             "azimuth": moon.azimuth,
             "elevation": moon.altitude,
+            "upper_limb": upper_limb,
+            "terrain": terrain,
+            "above_terrain": upper_limb >= terrain,
         }
+
+    @staticmethod
+    def moon_phase(instant: datetime) -> dict:
+        """Return the illuminated fraction and the waxing/waning phase."""
+        at = _astronomy_time(instant)
+        return {
+            "illuminated": Illumination(Body.Moon, at).phase_fraction,
+            "waxing": MoonPhase(at) < 180,
+        }
+
+    def moon_current(self, now: datetime) -> dict:
+        """Combine current position, phase and direction of altitude change."""
+        step = timedelta(seconds=30)
+        before = self.moon_position(now - step)["elevation"]
+        after = self.moon_position(now + step)["elevation"]
+        return {
+            **self.moon_position(now),
+            **self.moon_phase(now),
+            "rising": after > before,
+        }
+
+    def moon_day(self, day: dict) -> dict:
+        """Find terrain visibility periods and any new or full moon on a local day."""
+        start, end = day["start"], day["end"]
+
+        def above_terrain(stamp: int) -> bool:
+            return self.moon_position(datetime.fromtimestamp(stamp, UTC))["above_terrain"]
+
+        periods = []
+        left = start
+        above = above_terrain(left)
+        period_start = start
+        for right in (*range(start + SAMPLE_SECONDS, end, SAMPLE_SECONDS), end):
+            next_above = above_terrain(right)
+            if next_above != above:
+                crossing = _crossing(left, right, above_terrain, above)
+                if above:
+                    periods.append((period_start, crossing))
+                else:
+                    period_start = crossing
+                above = next_above
+            left = right
+        if above and period_start < end:
+            periods.append((period_start, end))
+
+        noon = datetime.combine(date.fromisoformat(day["date"]), time(12), self.zone)
+        quarter = SearchMoonQuarter(_astronomy_time(datetime.fromtimestamp(start - 1, UTC)))
+        stamp = quarter.time.Utc().replace(tzinfo=UTC).timestamp()
+        event = None
+        if quarter.quarter in (0, 2) and start <= stamp < end:
+            event = {"kind": "new_moon" if quarter.quarter == 0 else "full_moon", "time": stamp}
+        return {"noon": self.moon_phase(noon), "periods": periods, "event": event}
 
     def moon_path(self, start: int, end: int) -> list[list]:
         """Sample the Moon every five minutes through both local day boundaries."""
@@ -237,18 +328,6 @@ class SolarModel:
             position.azimuth
         )
 
-    def _crossing(
-        self, left: int, right: int, axis: int, target: float, above: bool
-    ) -> int:
-        """Locate a bracketed threshold crossing to one second."""
-        while right - left > 1:
-            middle = (left + right) // 2
-            if (self._values(self.position(middle))[axis] >= target) == above:
-                left = middle
-            else:
-                right = middle
-        return right
-
     def day(self, day: date, *, details: bool = True) -> dict:
         """Calculate daylight, twilight and all direct-sun intervals for a local day."""
         start = int(datetime.combine(day, time.min, self.zone).timestamp())
@@ -266,8 +345,13 @@ class SolarModel:
                 for target in levels:
                     if lower < target <= upper:
                         boundaries.add(
-                            self._crossing(
-                                left, right, axis, target, before[axis] >= target
+                            _crossing(
+                                left,
+                                right,
+                                lambda stamp, axis=axis, target=target: (
+                                    self._values(self.position(stamp))[axis] >= target
+                                ),
+                                before[axis] >= target,
                             )
                         )
             left, before = right, after

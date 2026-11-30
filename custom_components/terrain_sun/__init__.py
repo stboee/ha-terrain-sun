@@ -55,6 +55,7 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
         self.model = SolarModel(lat, lon, horizon, ZoneInfo(hass.config.time_zone))
         self._days: OrderedDict[date, dict] = OrderedDict()
         self._moon_paths: OrderedDict[int, list[list]] = OrderedDict()
+        self._moon_days: OrderedDict[int, dict] = OrderedDict()
         self._years: OrderedDict[int, dict] = OrderedDict()
         self._day_lock = asyncio.Lock()
         self._year_lock = asyncio.Lock()
@@ -82,6 +83,23 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
                     self._moon_paths.popitem(last=False)
             self._moon_paths.move_to_end(start)
             return self._moon_paths[start]
+
+    async def async_moon_details(self, day: dict, now: datetime | None) -> dict:
+        """Reuse daily lunar data while keeping today's position and phase current."""
+        start = day["start"]
+        async with self._day_lock:
+            if start not in self._moon_days:
+                self._moon_days[start] = await self.hass.async_add_executor_job(
+                    self.model.moon_day, day
+                )
+                if len(self._moon_days) > 12:
+                    self._moon_days.popitem(last=False)
+            self._moon_days.move_to_end(start)
+            details = self._moon_days[start]
+        if now is None:
+            return details
+        live = await self.hass.async_add_executor_job(self.model.moon_current, now)
+        return {**details, "current": live}
 
     def _calculate_year(self, year: int) -> dict:
         current = date(year, 1, 1)
@@ -227,6 +245,7 @@ def async_set_default_profile(
         vol.Optional("year"): int,
         vol.Optional("moon"): bool,
         vol.Optional("moon_path"): bool,
+        vol.Optional("moon_details"): bool,
     }
 )
 @websocket_api.async_response
@@ -293,7 +312,15 @@ async def _async_get_data(hass, connection, message):
                 )
                 result["today"] = today.isoformat()
                 result["phase_limits"] = PHASE_LIMITS
-                if day == today and message.get("moon"):
+                live_moon = day == today and message.get("moon")
+                if message.get("moon_details"):
+                    moon_details = await runtime.async_moon_details(
+                        result["day"], now if day == today else None
+                    )
+                    result["moon_details"] = moon_details
+                    if live_moon:
+                        result["moon"] = moon_details["current"]
+                elif live_moon:
                     result["moon"] = await hass.async_add_executor_job(
                         runtime.model.moon_position, now
                     )

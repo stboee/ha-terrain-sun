@@ -35,7 +35,7 @@ Ved oppdatering fra versjoner med én profil blir terrengdataene lagt i **Hjemme
 | **Lokal horisont** | Terrengprofil, sol- og månebaner og vinkelverdier. Velg mellom **Utsnitt**, **360°**, **Solbane** og **Månebane**. | `custom:terrain-sun-horizon` |
 | **Solåret** | Årsgraf i klokkeslett- og varighetsvisning, årssummer, neste solverv og jevndøgn, neste dato med tilsvarende soltid og kveldssol ved valgt klokkeslett. | `custom:terrain-sun-year` |
 
-Alle tre kortene har et **Språk**-valg i kortredigeringen. Norsk er standard (`language: nb`). Velg **English** (`language: en`) for engelske korttekster og britisk dato- og tallformat, eller **Følg Home Assistant** (`language: auto`) for norsk eller engelsk etter brukerspråket i Home Assistant. Integrasjonsmenyer og entitetsnavn følger språket i Home Assistant.
+Alle tre kortene har et **Språk**-valg i kortredigeringen. **Auto** (`language: auto`) er standard og bruker norsk når brukerspråket i Home Assistant er norsk, ellers engelsk. Velg **English** (`language: en`) eller **Norsk** (`language: nb`) for å overstyre språket per kort. Integrasjonsmenyer og entitetsnavn følger språket i Home Assistant.
 
 Med **Sammenlign med** bruker begge profiler samme dato eller år. **Sol i dag** viser to døgnstriper på samme klokkeakse, tidspunkter og en forskjell i direkte soltid. **Lokal horisont** legger de to terrenglinjene oppå hverandre i **Utsnitt** og **360°**, med solbanen fra hovedprofilen. **Solbane** og **Månebane** viser to paneler med identiske akser. **Solåret** viser to kurver for daglig direkte soltid og sammenligner årssummene. På smale kort vises profilverdiene under hverandre innen hver rad.
 
@@ -69,6 +69,10 @@ Velg innstillingene i den visuelle kortredigeringen, eller bruk de tilsvarende Y
 | Startvisning | `horizon_view` | Utsnitt (`area`). De andre valgene er 360° (`circle`), Solbane (`sun`) og Månebane (`moon`). Eldre kort med `fixed_sun: true` eller aliaset `center_sun: true` åpner i **Solbane** dersom `horizon_view` ikke er angitt. |
 | Vis skumring | `show_twilight` | Av ved åpning. Båndene bruker samme astronomiske grenser og farger som **Solåret**. |
 | Vis månen | `show_moon` | Av. Viser en markør for månens nåværende posisjon på dagens dato når den er innenfor figuren. **Månebane** beregner hele kurven for valgt døgn uavhengig av denne innstillingen. Måneposisjonene beregnes lokalt med [Astronomy Engine](https://pypi.org/project/astronomy-engine/). |
+
+Når du viser én profil med **Vis månen** eller **Månebane**, får du en tabell med sol og måne for dagens dato. **Terrenghøyde** er vinkelen opp til terrenglinjen ved azimuten i den aktuelle kolonnen. **Over terrenget nå** viser om øvre rand når over terrenglinjen i den retningen.
+
+**Måneforhold** viser belyst andel av måneskiven, om månen er tiltakende eller avtakende, og periodene der øvre månerand er over terrenget. På dagens dato vises også om månen stiger eller synker. For andre datoer vises fasen ved lokal kl. 12. Ved ny- eller fullmåne på den valgte datoen vises klokkeslettet for hendelsen.
 
 ### Skjermbilder
 

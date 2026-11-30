@@ -35,7 +35,7 @@ When upgrading from a version that supported one profile, Terrain Sun names the 
 | **Local horizon** | Terrain profile, Sun and Moon paths, and angles. Choose **Detail**, **360°**, **Sun path**, or **Moon path**. | `custom:terrain-sun-horizon` |
 | **Solar year** | Annual chart by clock time or duration, annual totals, upcoming solstices and equinoxes, the next date with a similar amount of direct sun, and evening sun at a selected time. | `custom:terrain-sun-year` |
 
-Each card has a **Language** setting in its editor. Norwegian is the default (`language: nb`). Choose **English** (`language: en`) for English card text and British date and number formats, or **Follow Home Assistant** (`language: auto`) for Norwegian or English based on your Home Assistant language. Integration menus and entity names follow the Home Assistant language.
+Each card has a **Language** setting in its editor. **Auto** (`language: auto`) is the default. It uses Norwegian when your Home Assistant language is Norwegian and English otherwise. Choose **English** (`language: en`) or **Norwegian** (`language: nb`) to override the language per card. Integration menus and entity names follow the Home Assistant language.
 
 **Compare with** uses the same date or year for both profiles. **Sun today** shows two timelines against the same clock and the difference in direct-sun time. In **Detail** and **360°**, **Local horizon** overlays both terrain lines and shows the Sun's path for the main profile. **Sun path** and **Moon path** use two panels with identical axes. **Solar year** plots daily direct-sun duration for both profiles and compares their annual totals. On narrow cards, the profile values stack within each row.
 
@@ -67,6 +67,10 @@ The paths run from one local midnight to the next. Their start and end can appea
 | Initial view | `horizon_view` | Detail (`area`). The other options are 360° (`circle`), Sun path (`sun`), and Moon path (`moon`). Older cards with `fixed_sun: true` or `center_sun: true` open in **Sun path** when `horizon_view` is unset. |
 | Show twilight | `show_twilight` | Off when the card opens. The bands use the same astronomical thresholds and colours as **Solar year**. |
 | Show the Moon | `show_moon` | Off. Adds a marker for the Moon's current position on today's date when that position falls within the chart. **Moon path** shows the full path for the selected day independently of this setting. [Astronomy Engine](https://pypi.org/project/astronomy-engine/) calculates the lunar positions locally. |
+
+When you view one profile with **Show the moon** or **Moon path**, today's view shows the Sun and Moon side by side. **Terrain elevation** is the angle to the terrain horizon at the azimuth in that column. **Above terrain now** indicates whether the upper limb reaches above the terrain in that direction.
+
+**Moon conditions** shows how much of the lunar disc is illuminated, whether the Moon is waxing or waning, and when its upper limb is above the terrain. Today's view also shows whether the Moon is rising or setting. Other dates use the phase at local noon. When a new or full moon occurs on the selected date, the card shows the time of the event.
 
 ### Screenshots
 
