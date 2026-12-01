@@ -308,10 +308,11 @@ class SolarModel:
         noon = datetime.combine(date.fromisoformat(day["date"]), time(12), self.zone)
         return {"noon": self.moon_phase(noon), "periods": periods, **self.moon_events(day)}
 
-    def moon_path(self, start: int, end: int) -> list[list]:
-        """Sample the Moon every five minutes through both local day boundaries."""
+    def moon_path(self, start: int, end: int, *boundaries: int) -> list[list]:
+        """Sample the Moon every five minutes and at any exact day boundaries."""
         result = []
-        for stamp in (*range(start, end, 300), end):
+        stamps = {*range(start, end, 300), end, *boundaries}
+        for stamp in sorted(stamps):
             position = self.moon_position(datetime.fromtimestamp(stamp, UTC))
             result.append([stamp, position["azimuth"], position["elevation"]])
         return result

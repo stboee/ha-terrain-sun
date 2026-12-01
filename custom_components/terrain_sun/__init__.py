@@ -54,7 +54,7 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
         lat, lon = profile["coordinates"] or (hass.config.latitude, hass.config.longitude)
         self.model = SolarModel(lat, lon, horizon, ZoneInfo(hass.config.time_zone))
         self._days: OrderedDict[date, dict] = OrderedDict()
-        self._moon_paths: OrderedDict[int, list[list]] = OrderedDict()
+        self._moon_paths: OrderedDict[tuple[int, ...], list[list]] = OrderedDict()
         self._moon_days: OrderedDict[int, dict] = OrderedDict()
         self._years: OrderedDict[int, dict] = OrderedDict()
         self._day_lock = asyncio.Lock()
@@ -71,18 +71,20 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
             self._days.move_to_end(today)
             return self._days[today]
 
-    async def async_moon_path(self, day: dict) -> list[list]:
-        """Cache lunar paths for the dates viewed in the horizon card."""
-        start = day["start"]
+    async def async_moon_path(self, day: dict, *, round_window: bool = False) -> list[list]:
+        """Cache lunar samples, with room for both north crossings when requested."""
+        start, end = day["start"], day["end"]
+        window = 30 * 3600
+        bounds = (start - window, start + window, start, end) if round_window else (start, end)
         async with self._day_lock:
-            if start not in self._moon_paths:
-                self._moon_paths[start] = await self.hass.async_add_executor_job(
-                    self.model.moon_path, start, day["end"]
+            if bounds not in self._moon_paths:
+                self._moon_paths[bounds] = await self.hass.async_add_executor_job(
+                    self.model.moon_path, *bounds
                 )
                 if len(self._moon_paths) > 12:
                     self._moon_paths.popitem(last=False)
-            self._moon_paths.move_to_end(start)
-            return self._moon_paths[start]
+            self._moon_paths.move_to_end(bounds)
+            return self._moon_paths[bounds]
 
     async def async_moon_details(self, day: dict, now: datetime | None) -> dict:
         """Reuse daily lunar data while keeping today's position and phase current."""
@@ -245,6 +247,7 @@ def async_set_default_profile(
         vol.Optional("year"): int,
         vol.Optional("moon"): bool,
         vol.Optional("moon_path"): bool,
+        vol.Optional("moon_round"): bool,
         vol.Optional("moon_details"): bool,
     }
 )
@@ -331,7 +334,9 @@ async def _async_get_data(hass, connection, message):
                         runtime.model.moon_position, now
                     )
                 if message.get("moon_path"):
-                    result["moon_path"] = await runtime.async_moon_path(result["day"])
+                    result["moon_path"] = await runtime.async_moon_path(
+                        result["day"], round_window=message.get("moon_round", False)
+                    )
                 profile = runtime.model.horizon
                 result["profile"] = [
                     [0, profile.at(0)],

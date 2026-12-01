@@ -54,9 +54,9 @@ You can also add cards using the YAML types in the table. Reload your Home Assis
 | **Detail** | Terrain and the Sun's path around its highest point. |
 | **360°** | Terrain and the Sun's path around the entire compass. The vertical axis fits the terrain and the Sun's highest point. |
 | **Sun path** | The full path for the selected day, including the portion below the terrain. Both axes fit the path and the terrain visible in the chart. |
-| **Moon path** | Full paths of the Sun and Moon for the selected day. Both axes expand as needed. The Moon's path is purple. |
+| **Moon path** | The Sun's path for the selected day and a continuous purple Moon path between the crossings of north around the selected midnight. |
 
-The paths run from one local midnight to the next. Their start and end can appear at different points on the chart.
+The Sun's path runs from one local midnight to the next. The purple Moon path can use positions from neighbouring days to cover the entire compass. An open ring marked **00:00** shows the Moon's position at the beginning of the selected date. When the Moon's path covers only part of the compass, the chart shows its path for the selected day.
 
 **Show twilight** is available in all four views. It draws the bands within the chart's existing elevation range. The axes and paths keep their scale and position when you toggle it. The Sun's path shows the centre of the solar disc. Direct-sun periods are calculated using the upper limb.
 
@@ -66,7 +66,7 @@ The paths run from one local midnight to the next. Their start and end can appea
 | Lower and upper elevation limits | `min_elevation`, `max_elevation` | Apply in **Detail** and **360°**. Leave blank for automatic scaling. Set both limits to compare dates at the same scale. |
 | Initial view | `horizon_view` | Detail (`area`). The other options are 360° (`circle`), Sun path (`sun`), and Moon path (`moon`). Older cards with `fixed_sun: true` or `center_sun: true` open in **Sun path** when `horizon_view` is unset. |
 | Show twilight | `show_twilight` | Off when the card opens. The bands use the same astronomical thresholds and colours as **Solar year**. |
-| Show the Moon | `show_moon` | Off. Adds a marker for the Moon's current position on today's date when that position falls within the chart. **Moon path** shows the full path for the selected day independently of this setting. [Astronomy Engine](https://pypi.org/project/astronomy-engine/) calculates the lunar positions locally. |
+| Show the Moon | `show_moon` | Off. Adds a marker for the Moon's current position on today's date when that position falls within the chart. **Moon path** is available independently of this setting. [Astronomy Engine](https://pypi.org/project/astronomy-engine/) calculates the lunar positions locally. |
 
 When you view one profile with **Show the moon** or **Moon path**, today's view shows the Sun and Moon side by side. **Terrain elevation** is the angle to the terrain horizon at the azimuth in that column. **Above terrain now** indicates whether the upper limb reaches above the terrain in that direction.
 

@@ -54,9 +54,9 @@ Kort kan også legges til med typen i tabellen. Etter en oppdatering laster du i
 | **Utsnitt** | Terreng og solbane rundt retningen der sola står høyest. |
 | **360°** | Terreng og solbane rundt hele kompasset, med høydeaksen tilpasset terrengprofilen og solas toppunkt. |
 | **Solbane** | Hele solbanen for valgt døgn, også under terrenget. Begge aksene tilpasses banen og terrengprofilen i utsnittet. |
-| **Månebane** | Hele solbanen og månebanen for valgt døgn. Begge aksene utvides etter behov, og månebanen vises som en lilla kurve. |
+| **Månebane** | Solbanen for valgt døgn og en sammenhengende lilla månebane mellom nordpasseringene rundt valgt midnatt. |
 
-Banene går fra lokal midnatt til neste midnatt. Start og slutt kan ligge på forskjellige steder i grafen.
+Solbanen går fra lokal midnatt til neste midnatt. I **Månebane** kan den lilla kurven bruke posisjoner fra nabodøgn for å dekke hele kompasset. En åpen ring merket **00:00** viser månens posisjon ved starten av valgt dato. Ved en bane som bare dekker deler av kompasset, vises månebanen for valgt døgn.
 
 **Vis skumring** er et eget valg i alle fire visninger. Fargebåndene vises innenfor grafens eksisterende gradgrenser. Aksene og kurvene beholder posisjon og skala når du veksler. Solbanen viser solsentrum, mens periodene med direkte sol beregnes ved øvre solrand mot terrenget.
 
@@ -68,7 +68,7 @@ Velg innstillingene i den visuelle kortredigeringen, eller bruk de tilsvarende Y
 | Nedre og øvre gradgrense | `min_elevation`, `max_elevation` | Gjelder **Utsnitt** og **360°**. Tomme felt skaleres automatisk. Lås begge for å sammenligne datoer med samme målestokk. |
 | Startvisning | `horizon_view` | Utsnitt (`area`). De andre valgene er 360° (`circle`), Solbane (`sun`) og Månebane (`moon`). Eldre kort med `fixed_sun: true` eller aliaset `center_sun: true` åpner i **Solbane** dersom `horizon_view` ikke er angitt. |
 | Vis skumring | `show_twilight` | Av ved åpning. Båndene bruker samme astronomiske grenser og farger som **Solåret**. |
-| Vis månen | `show_moon` | Av. Viser en markør for månens nåværende posisjon på dagens dato når den er innenfor figuren. **Månebane** beregner hele kurven for valgt døgn uavhengig av denne innstillingen. Måneposisjonene beregnes lokalt med [Astronomy Engine](https://pypi.org/project/astronomy-engine/). |
+| Vis månen | `show_moon` | Av. Viser en markør for månens nåværende posisjon på dagens dato når den er innenfor figuren. **Månebane** vises uavhengig av denne innstillingen. Måneposisjonene beregnes lokalt med [Astronomy Engine](https://pypi.org/project/astronomy-engine/). |
 
 Når du viser én profil med **Vis månen** eller **Månebane**, får du en tabell med sol og måne for dagens dato. **Terrenghøyde** er vinkelen opp til terrenglinjen ved azimuten i den aktuelle kolonnen. **Over terrenget nå** viser om øvre rand når over terrenglinjen i den retningen.
 
