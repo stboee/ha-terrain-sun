@@ -54,9 +54,9 @@ Kort kan også legges til med typen i tabellen. Etter en oppdatering laster du i
 | **Utsnitt** | Terreng og solbane rundt retningen der sola står høyest. |
 | **360°** | Terreng og solbane rundt hele kompasset, med høydeaksen tilpasset terrengprofilen og solas toppunkt. |
 | **Solbane** | Hele solbanen for valgt døgn, også under terrenget. Begge aksene tilpasses banen og terrengprofilen i utsnittet. |
-| **Månebane** | Solbanen for valgt døgn og en sammenhengende lilla månebane mellom nordpasseringene rundt valgt midnatt. |
+| **Månebane** | Solbanen for valgt døgn og en sammenhengende lilla månebane mellom to nordpasseringer. |
 
-Solbanen går fra lokal midnatt til neste midnatt. I **Månebane** kan den lilla kurven bruke posisjoner fra nabodøgn for å dekke hele kompasset. En åpen ring merket **00:00** viser månens posisjon ved starten av valgt dato. Ved en bane som bare dekker deler av kompasset, vises månebanen for valgt døgn.
+Solbanen går fra lokal midnatt til neste midnatt. I **Månebane** velger kortet runden som inneholder nåtid for dagens dato, og midnatt ved starten av datoen for andre dager. Kurven kan bruke posisjoner fra nabodøgn for å dekke hele kompasset. En åpen ring viser midnattsposisjonen på kurven. Pek på ringen for å se dato og klokkeslett. Ved en bane som bare dekker deler av kompasset, vises månebanen for valgt døgn.
 
 **Vis skumring** er et eget valg i alle fire visninger. Fargebåndene vises innenfor grafens eksisterende gradgrenser. Aksene og kurvene beholder posisjon og skala når du veksler. Solbanen viser solsentrum, mens periodene med direkte sol beregnes ved øvre solrand mot terrenget.
 

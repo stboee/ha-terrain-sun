@@ -75,7 +75,7 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
         """Cache lunar samples, with room for both north crossings when requested."""
         start, end = day["start"], day["end"]
         window = 30 * 3600
-        bounds = (start - window, start + window, start, end) if round_window else (start, end)
+        bounds = (start - window, end + window, start, end) if round_window else (start, end)
         async with self._day_lock:
             if bounds not in self._moon_paths:
                 self._moon_paths[bounds] = await self.hass.async_add_executor_job(

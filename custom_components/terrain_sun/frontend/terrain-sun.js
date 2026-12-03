@@ -145,8 +145,7 @@ const STYLES = /* css */ `
   .horizon-pair {display:grid;gap:10px}
   .twilight-band {fill-opacity:.44}
   .moon-line {stroke:var(--ts-moon);stroke-width:2;stroke-linecap:round;fill:none;vector-effect:non-scaling-stroke}
-  .moon-midnight-ring {fill:none;stroke:var(--ts-moon);stroke-width:1.5;vector-effect:non-scaling-stroke}
-  .moon-midnight-label {fill:var(--ts-ink);stroke:var(--card-background-color,var(--ha-card-background,#fff));stroke-width:3;stroke-linejoin:round;paint-order:stroke;font:600 12px system-ui,sans-serif}
+  .moon-midnight-ring {fill:none;stroke:var(--ts-moon);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:all}
   .moon-marker {fill:#eef2f5;stroke:#435864;stroke-width:1.4;vector-effect:non-scaling-stroke}
   .strip {position:relative;margin-top:9px;height:22px;border-radius:5px;overflow:hidden;background:var(--ts-night)}
   .strip span {position:absolute;height:100%;top:0;display:block}
@@ -647,7 +646,13 @@ function horizonArc(profile, start, stop, bearing) {
   return arc.sort((a, b) => a[0] - b[0]);
 }
 
-function moonCompassPath(samples, day) {
+function moonCompassPath({ moon_path, day, today, time, moon }) {
+  const reference = day.date === today ? time ?? day.start : day.start;
+  // Use the same position for the marker and the curve at the live timestamp.
+  const samples = moon && time !== undefined
+    ? [...moon_path.filter(([stamp]) => stamp !== time), [time, moon.azimuth, moon.elevation]]
+      .sort(([a], [b]) => a - b)
+    : moon_path;
   let opening, closing;
   for (let i = 1; i < samples.length; i++) {
     const [fromTime, fromAz, fromAltitude] = samples[i - 1];
@@ -659,7 +664,7 @@ function moonCompassPath(samples, day) {
     const time = fromTime + fraction * (toTime - fromTime);
     const altitude = fromAltitude + fraction * (toAltitude - fromAltitude);
     const crossing = { time, altitude, direction, index: i };
-    if (time <= day.start) opening = crossing;
+    if (time <= reference) opening = crossing;
     else {
       closing = crossing;
       break;
@@ -796,7 +801,7 @@ class HorizonCard extends DatedCard {
     const fitPath = this.mode === "sun" || this.wantsMoonPath;
     const left = 39, right = 606, top = 12, bottom = top + this.graphSize.plot;
     const solar = datasets.map(data => data.day.path.map(([time, az, , altitude]) => [time, az, altitude]));
-    const lunar = this.wantsMoonPath ? datasets.map(data => moonCompassPath(data.moon_path, data.day)) : [];
+    const lunar = this.wantsMoonPath ? datasets.map(moonCompassPath) : [];
     const summits = solar.map(path => path.reduce((best, sample) => sample[2] > best[2] ? sample : best));
     const ranges = fitPath ? [...solar, ...lunar].map(pathBearingRange) : solar.map((path, index) => {
       const [, center, height] = summits[index];
@@ -825,7 +830,7 @@ class HorizonCard extends DatedCard {
 
   chart(twilight, geometry, index = 0, overlay = false) {
     const data = index ? this.comparison : this.data;
-    const { day, azimuth, elevation, direct, today, phase_limits, moon } = data;
+    const { day, azimuth, elevation, direct, today, time, zone, phase_limits, moon } = data;
     const { start, stop, low, high, left, right, top, bottom, x, y, bearing, fitPath, arcs, solar, lunar } = geometry;
     const path = solar[index], lunarPath = lunar[index] ?? [];
     const arcLine = arc => arc.map(([az, ele], point) => `${point ? "L" : "M"}${f(x(az))},${f(y(ele))}`).join("");
@@ -867,24 +872,24 @@ class HorizonCard extends DatedCard {
     const now = bearing(azimuth);
     const sunMarker = day.date === today && inView(now, elevation)
       ? `<circle class="sun-marker" cx="${f(x(now))}" cy="${f(y(elevation))}" r="5.7" fill="var(${direct ? "--ts-sun" : "--ts-nautical"})" stroke="#fff" stroke-width="1.3"/>` : "";
-    const moonBearing = bearing(moon?.azimuth);
+    const moonPoint = lunarPath.find(([stamp]) => stamp === time);
+    const moonBearing = fullMoonPath && moonPoint ? moonPoint[1] : bearing(moon?.azimuth);
     const moonAltitude = day.date === today && this.config.show_moon ? moon?.elevation : undefined;
     const moonMarker = inView(moonBearing, moonAltitude)
       ? `<circle class="moon-marker" cx="${f(x(moonBearing))}" cy="${f(y(moonAltitude))}" r="7"><title>${this.l.moon}</title></circle>` : "";
-    const midnight = lunarPath.find(([time]) => time === day.start);
-    let midnightMarker = "";
+    const midnight = lunarPath.find(([stamp]) => stamp === day.start)
+      ?? lunarPath.find(([stamp]) => stamp === day.end);
+    let midnightMarker = "", midnightLabel = "";
     if (midnight) {
-      const midnightBearing = fullMoonPath ? midnight[1] : bearing(midnight[1]);
-      const cx = x(midnightBearing), cy = y(midnight[2]);
-      const placeLeft = cx > right - 52;
-      midnightMarker = `<g class="moon-midnight"><title>${this.l.moonMidnight} · 00:00</title>
-        <circle class="moon-midnight-ring" cx="${f(cx)}" cy="${f(cy)}" r="5"/>
-        <text class="moon-midnight-label" x="${f(cx + (placeLeft ? -8 : 8))}" y="${f(cy < top + 18 ? cy + 17 : cy - 8)}" text-anchor="${placeLeft ? "end" : "start"}">00:00</text>
-      </g>`;
+      const [stamp, angle, altitude] = midnight;
+      const midnightBearing = fullMoonPath ? angle : bearing(angle);
+      const date = this.formatDate(localDate(stamp * 1000, zone), true);
+      midnightLabel = `${this.l.moonMidnight} · ${date} · ${this.formatClock(stamp, zone)}`;
+      midnightMarker = `<circle class="moon-midnight-ring" cx="${f(x(midnightBearing))}" cy="${f(y(altitude))}" r="5"><title>${midnightLabel}</title></circle>`;
     }
     const clip = `horizon-clip-${index}`;
     const name = escape((index ? this.secondary : this.primary).name);
-    return `<svg class="horizon-plot" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightMarker ? ` · ${this.l.moonMidnight} 00:00` : ""}">
+    return `<svg class="horizon-plot" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightLabel ? ` · ${midnightLabel}` : ""}">
       <defs><clipPath id="${clip}"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/></clipPath></defs>
       <g clip-path="url(#${clip})">${bands}</g>
       ${grid.join("")}

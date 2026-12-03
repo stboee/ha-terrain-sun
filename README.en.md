@@ -54,9 +54,9 @@ You can also add cards using the YAML types in the table. Reload your Home Assis
 | **Detail** | Terrain and the Sun's path around its highest point. |
 | **360°** | Terrain and the Sun's path around the entire compass. The vertical axis fits the terrain and the Sun's highest point. |
 | **Sun path** | The full path for the selected day, including the portion below the terrain. Both axes fit the path and the terrain visible in the chart. |
-| **Moon path** | The Sun's path for the selected day and a continuous purple Moon path between the crossings of north around the selected midnight. |
+| **Moon path** | The Sun's path for the selected day and a continuous purple Moon path between two crossings of north. |
 
-The Sun's path runs from one local midnight to the next. The purple Moon path can use positions from neighbouring days to cover the entire compass. An open ring marked **00:00** shows the Moon's position at the beginning of the selected date. When the Moon's path covers only part of the compass, the chart shows its path for the selected day.
+The Sun's path runs from one local midnight to the next. For today's date, **Moon path** shows the Moon's current circuit. For other dates, it shows the circuit that includes the start of the day. The curve can use positions from neighbouring days to cover the entire compass. An open ring shows the Moon's position at midnight on the plotted curve. Hover over the ring for the date and time. When the Moon's path covers only part of the compass, the chart shows its path for the selected day.
 
 **Show twilight** is available in all four views. It draws the bands within the chart's existing elevation range. The axes and paths keep their scale and position when you toggle it. The Sun's path shows the centre of the solar disc. Direct-sun periods are calculated using the upper limb.
 
