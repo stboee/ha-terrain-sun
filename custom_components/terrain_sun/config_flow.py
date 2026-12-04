@@ -26,6 +26,7 @@ from . import (
     default_profile_id,
     sorted_profiles,
 )
+from .binary_sensor import BINARY_SENSORS
 from .engine import parse_horizon
 from .sensor import SENSORS
 
@@ -132,7 +133,7 @@ class TerrainSunConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 identifier = (DOMAIN, f"{entry.entry_id}_{profile_id}")
                 entities = er.async_get(self.hass)
                 keys = [
-                    (Platform.BINARY_SENSOR, "direct_sun"),
+                    *((Platform.BINARY_SENSOR, sensor.key) for sensor in BINARY_SENSORS),
                     *((Platform.SENSOR, sensor.key) for sensor in SENSORS),
                 ]
                 for domain, key in keys:

@@ -1,4 +1,4 @@
-"""Entities for today's totals, the next boundary and the current Sun position."""
+"""Calculated durations, transitions and positions for each terrain profile."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,17 +20,21 @@ class TerrainDescription(SensorEntityDescription):
     value: Callable
 
 
-SENSORS = (
-    TerrainDescription(
-        key="next_transition",
-        translation_key="next_transition",
+def _timestamp_sensor(key: str, data_key: str | None = None) -> TerrainDescription:
+    def as_timestamp(data: dict) -> datetime | None:
+        stamp = data[data_key or key]
+        return datetime.fromtimestamp(stamp, UTC) if stamp is not None else None
+
+    return TerrainDescription(
+        key=key,
+        translation_key=key,
         device_class=SensorDeviceClass.TIMESTAMP,
-        value=lambda data: (
-            datetime.fromtimestamp(data["next"], UTC)
-            if data["next"] is not None
-            else None
-        ),
-    ),
+        value=as_timestamp,
+    )
+
+
+SENSORS = (
+    _timestamp_sensor("next_transition", "next"),
     TerrainDescription(
         key="direct_duration",
         translation_key="direct_duration",
@@ -62,6 +66,24 @@ SENSORS = (
         translation_key="terrain_elevation",
         native_unit_of_measurement="°",
         value=lambda data: round(data["terrain"], 2),
+    ),
+    _timestamp_sensor("next_direct_sun_start"),
+    _timestamp_sensor("next_direct_sun_end"),
+    _timestamp_sensor("next_moon_above_terrain"),
+    _timestamp_sensor("next_moon_below_terrain"),
+    TerrainDescription(
+        key="terrain_shade_duration",
+        translation_key="terrain_shade_duration",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        value=lambda data: round(data["day"]["totals"]["terrain_shade"] / 60, 1),
+    ),
+    TerrainDescription(
+        key="moon_above_terrain_duration",
+        translation_key="moon_above_terrain_duration",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        value=lambda data: round(data["moon_duration"] / 60, 1),
     ),
 )
 

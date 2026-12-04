@@ -72,6 +72,12 @@
     "binary_sensor": {
       "direct_sun": {
         "name": "Direkte sol"
+      },
+      "terrain_shade_now": {
+        "name": "Dagslys i terrengskygge nå"
+      },
+      "moon_above_terrain": {
+        "name": "Månen over terrenget nå"
       }
     },
     "sensor": {
@@ -92,6 +98,24 @@
       },
       "terrain_elevation": {
         "name": "Terrenghøyde i solretningen"
+      },
+      "next_direct_sun_start": {
+        "name": "Neste start med direkte sol"
+      },
+      "next_direct_sun_end": {
+        "name": "Neste slutt på direkte sol"
+      },
+      "next_moon_above_terrain": {
+        "name": "Neste gang månen kommer over terrenget"
+      },
+      "next_moon_below_terrain": {
+        "name": "Neste gang månen går under terrenget"
+      },
+      "terrain_shade_duration": {
+        "name": "Dagslys i terrengskygge i dag"
+      },
+      "moon_above_terrain_duration": {
+        "name": "Månetid over terrenget i dag"
       }
     },
     "select": {

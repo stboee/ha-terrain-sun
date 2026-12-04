@@ -456,22 +456,20 @@ class SolarModel:
         return result
 
 
-def next_boundary(day: dict, tomorrow: dict, timestamp: float) -> int | None:
-    """Find the next direct-sun change through the end of tomorrow."""
-    periods = list(day["direct"])
-    for start, end in tomorrow["direct"]:
+def next_transitions(
+    today: list[tuple[int, int]], tomorrow: list[tuple[int, int]],
+    timestamp: float, through: int,
+) -> tuple[int | None, int | None]:
+    """Find the next beginning and ending of visibility, joining at midnight."""
+    periods = list(today)
+    for start, end in tomorrow:
         if periods and periods[-1][1] == start:
             periods[-1] = (periods[-1][0], end)
         else:
             periods.append((start, end))
-    return next(
-        (
-            tick
-            for interval in periods
-            for tick in interval
-            if timestamp < tick < tomorrow["end"]
-        ),
-        None,
+    return (
+        next((start for start, _ in periods if timestamp < start < through), None),
+        next((end for _, end in periods if timestamp < end < through), None),
     )
 
 

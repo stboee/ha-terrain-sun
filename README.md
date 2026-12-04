@@ -23,7 +23,7 @@ Marketplace henter oppdateringer fra GitHub Releases. Start Home Assistant på n
 
 - Menyvalget **Velg standardprofil** styrer kort som står på **Følg standardprofil**. Du kan også bruke entiteten **Standardprofil for kortene** (`select.terrain_sun_default_profile`). Finn den under **Innstillinger → Enheter og tjenester → Entiteter**, eller legg den på dashboardet i et **Entiteter**-kort.
 - **Profil** og **Sammenlign med** i kortet gjelder den visningen. Velg eventuelt startverdier i kortredigeringen, eller angi profil-ID-er i YAML med `profile` og `compare_profile`. Valg gjort i selve visningen gjelder mens kortet er åpent.
-- Hver profil får en egen enhet med en fast entitet for direkte sol og seks sensorer. Eksempel for Hjemme er `binary_sensor.terrain_sun_hjemme_direct_sun` og `sensor.terrain_sun_hjemme_direct_duration`. Et nytt visningsnavn beholder de samme ID-ene.
+- Hver profil får en egen enhet med sensorer for sol, måne og terrengskygge. Eksempel for Hjemme er `binary_sensor.terrain_sun_hjemme_direct_sun` og `sensor.terrain_sun_hjemme_direct_duration`. Et nytt visningsnavn beholder de samme ID-ene.
 
 Ved oppdatering fra versjoner med én profil blir terrengdataene lagt i **Hjemme** (eller **Home** ved andre språk). Terrengsensorene får profilspesifikke entitets-ID-er. Oppdater eventuelle manuelle referanser til gamle ID-er i automasjoner og dashboard.
 
@@ -118,7 +118,12 @@ Kortene er vist i Home Assistant med [eksempelprofilen fra Øyer](examples/horiz
 
 ## Entiteter og beregninger
 
+- Entitetene følger profilens utsiktspunkt og Home Assistants lokale dato, også når du velger en annen dato eller profil i et kort. Døgnvarighetene gjelder hele det lokale kalenderdøgnet.
 - Binærsensoren **Direkte sol** viser om øvre solrand er over terrengprofilen. Sensoren **Neste overgang for direkte sol** gir et tidsstempel for første overgang innen utgangen av neste lokale døgn, når en slik overgang finnes.
+- Tidsstemplene for **Neste start med direkte sol** og **Neste slutt på direkte sol** viser første kommende overgang i hver retning. De kan brukes direkte i tidsutløsere. [Tidsutløsere i Home Assistant](https://www.home-assistant.io/triggers/time/)
+- **Dagslys i terrengskygge nå** er på når det er dagslys ved fri horisont og terrenget skjermer sola. **Dagslys i terrengskygge i dag** summerer disse periodene i minutter.
+- **Månen over terrenget nå** følger øvre månerand. **Neste gang månen kommer over terrenget** og **Neste gang månen går under terrenget** gir egne tidsstempler. **Månetid over terrenget i dag** summerer periodene i minutter.
+- Tidsstemplene søker fram til slutten av neste lokale døgn. En sammenhengende periode som krysser midnatt gir én periode. En overgang utenfor det beregnede tidsrommet vises som **Ukjent**.
 - Sensorer gir dagens direkte soltid og dagslengde ved fri horisont i minutter, samt solas geometriske høyde, azimut og terrenghøyden i solretningen. Nåverdiene oppdateres omtrent hvert minutt.
 - Terrengprofilen interpoleres lineært rundt hele kompasset. Solposisjonen følger NOAA/Meeus-modellen. Direkte sol bruker tilsynelatende øvre solrand med standard refraksjon og en solradius på 0,26667°. Standard soloppgang og solnedgang bruker −0,833° geometrisk solhøyde. Skumringsgrensene er −6°, −12° og −18°.
 - Modellen søker etter kryssinger i trinn på ett minutt og beregner tidspunktet for kryssinger mellom søkepunktene til nærmeste hele sekund. Svært korte perioder kan falle mellom søkepunktene. Beregnet direkte soltid er summen av alle synlige perioder i døgnet. Tider vises i lokal tid, mens varigheter beregnes i faktisk medgått tid.

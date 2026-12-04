@@ -72,6 +72,12 @@
     "binary_sensor": {
       "direct_sun": {
         "name": "Direct sun"
+      },
+      "terrain_shade_now": {
+        "name": "Daylight in terrain shade now"
+      },
+      "moon_above_terrain": {
+        "name": "Moon above terrain now"
       }
     },
     "sensor": {
@@ -92,6 +98,24 @@
       },
       "terrain_elevation": {
         "name": "Terrain elevation at the Sun"
+      },
+      "next_direct_sun_start": {
+        "name": "Next start of direct sun"
+      },
+      "next_direct_sun_end": {
+        "name": "Next end of direct sun"
+      },
+      "next_moon_above_terrain": {
+        "name": "Next Moon crossing above terrain"
+      },
+      "next_moon_below_terrain": {
+        "name": "Next Moon crossing below terrain"
+      },
+      "terrain_shade_duration": {
+        "name": "Daylight in terrain shade today"
+      },
+      "moon_above_terrain_duration": {
+        "name": "Moon duration above terrain today"
       }
     },
     "select": {

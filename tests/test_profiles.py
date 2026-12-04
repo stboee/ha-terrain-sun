@@ -11,7 +11,7 @@ from custom_components.terrain_sun import (
     default_profile_id,
     sorted_profiles,
 )
-from custom_components.terrain_sun.binary_sensor import DirectSunSensor
+from custom_components.terrain_sun.binary_sensor import BINARY_SENSORS, TerrainBinarySensor
 from custom_components.terrain_sun.select import DefaultProfileSelect
 from custom_components.terrain_sun.sensor import SENSORS, TerrainSensor
 
@@ -90,7 +90,8 @@ class ProfileTest(IsolatedAsyncioTestCase):
         )
         picker = DefaultProfileSelect(entry, "nb")
         picker.hass = SimpleNamespace(config_entries=Mock())
-        binary = DirectSunSensor(entry, home)
+        binary = TerrainBinarySensor(entry, home, BINARY_SENSORS[0])
+        self.assertEqual(binary.entity_id, "binary_sensor.terrain_sun_hjemme_direct_sun")
         numeric = TerrainSensor(entry, cabin, SENSORS[1])
         self.assertEqual(picker.current_option, "Hjemme")
         self.assertEqual(numeric.entity_id, "sensor.terrain_sun_hytta_direct_duration")

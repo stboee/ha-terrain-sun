@@ -23,7 +23,7 @@ Go to **Settings → Devices & services → Terrain Sun → Reconfigure** to add
 
 - **Choose default profile** sets the profile shown by cards set to **Follow default profile**. You can also use the **Default profile for cards** entity (`select.terrain_sun_default_profile`). Find it under **Settings → Devices & services → Entities**, or add it to an **Entities** card.
 - **Profile** and **Compare with** apply to the open card. To set starting values, use the visual card editor or enter profile IDs in YAML as `profile` and `compare_profile`.
-- Each profile has its own device, binary sensor for direct sun, and six sensors. A profile named Home can have entities such as `binary_sensor.terrain_sun_home_direct_sun` and `sensor.terrain_sun_home_direct_duration`. Renaming the profile keeps those IDs.
+- Each profile has its own device with sensors for the Sun, Moon, and terrain shade. A profile named Home can have entities such as `binary_sensor.terrain_sun_home_direct_sun` and `sensor.terrain_sun_home_direct_duration`. Renaming the profile keeps those IDs.
 
 When upgrading from a version that supported one profile, Terrain Sun names the existing profile **Home**, or **Hjemme** if Home Assistant is set to Norwegian. Sensors receive profile-specific entity IDs. Update any references to the old IDs in automations and dashboards.
 
@@ -116,7 +116,12 @@ These cards use the [example profile from Øyer](examples/horizon.txt) and a fla
 
 ## Entities and calculations
 
+- The entities use the profile's viewpoint and the current local date in Home Assistant, even when a card displays another date or profile. Daily durations cover the entire local calendar day.
 - **Direct sun** is on when the apparent upper solar limb clears the terrain. **Next direct sun transition** gives the timestamp of the first transition through the end of the next local day when one occurs.
+- **Next start of direct sun** and **Next end of direct sun** give the first upcoming transition in each direction as timestamp sensors. Use them directly in time triggers. [Home Assistant time triggers](https://www.home-assistant.io/triggers/time/)
+- **Daylight in terrain shade now** is on during daylight with a clear horizon when terrain blocks the Sun. **Daylight in terrain shade today** totals these periods in minutes.
+- **Moon above terrain now** follows the upper lunar limb. **Next Moon crossing above terrain** and **Next Moon crossing below terrain** give separate timestamps. **Moon duration above terrain today** totals the periods in minutes.
+- Timestamp sensors look ahead to the end of the next local day. An interval that continues across midnight is treated as one period. A transition outside the calculated time range is shown as **Unknown**.
 - Sensors report today's direct-sun duration and daylight duration with a clear horizon in minutes, along with the Sun's geometric elevation, azimuth, and the terrain elevation in the Sun's direction. Live readings update roughly once per minute.
 - Terrain angles are interpolated linearly around the compass. Solar position follows the NOAA/Meeus model. Direct sun uses the apparent upper limb with standard refraction and a solar radius of 0.26667°. Standard sunrise and sunset use a geometric solar elevation of −0.833°. Twilight thresholds are −6°, −12°, and −18°.
 - The model looks for crossings at one-minute intervals and refines crossing times to the nearest second. Short intervals can occur between the samples. Total direct-sun duration sums all visible periods in a day. Times are displayed locally, and durations use elapsed time.

@@ -24,7 +24,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
-from .engine import PHASE_LIMITS, Horizon, SolarModel, next_boundary, next_matching_day
+from .engine import PHASE_LIMITS, SUNRISE, Horizon, SolarModel, next_matching_day, next_transitions
 
 DOMAIN = "terrain_sun"
 PLATFORMS = (Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SELECT)
@@ -138,7 +138,7 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
             return self._years[year]
 
     async def _async_update_data(self) -> dict:
-        return await self.async_current()
+        return await self.async_current(include_moon=True)
 
     async def async_matching_day(self, reference_date: date) -> dict | None:
         year = await self.async_year(reference_date.year)
@@ -183,22 +183,46 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
             "next_week_delta": next_week["totals"]["direct"] - direct_seconds,
         }, tomorrow
 
-    async def async_current(self, now: datetime | None = None) -> dict:
+    async def async_current(self, now: datetime | None = None, *, include_moon: bool = False) -> dict:
         now = now or datetime.now(UTC)
         today = now.astimezone(self.model.zone).date()
         daily, tomorrow = await self.async_daily(today)
+        day = daily["day"]
         stamp = now.timestamp()
         pos = self.model.position(stamp)
         terrain = self.model.horizon.at(pos.azimuth)
-        return {
+        direct = pos.upper_limb >= terrain
+        sun_start, sun_end = next_transitions(day["direct"], tomorrow["direct"], stamp, tomorrow["end"])
+        current = {
             **daily,
             "time": int(stamp),
             "azimuth": pos.azimuth,
             "elevation": pos.elevation,
             "upper_limb": pos.upper_limb,
             "terrain": terrain,
-            "direct": pos.upper_limb >= terrain,
-            "next": next_boundary(daily["day"], tomorrow, stamp),
+            "direct": direct,
+            "next": min((event for event in (sun_start, sun_end) if event is not None), default=None),
+            "next_direct_sun_start": sun_start,
+            "next_direct_sun_end": sun_end,
+            "terrain_shade_now": pos.elevation >= SUNRISE and not direct,
+        }
+        if not include_moon:
+            return current
+
+        moon_today, moon_tomorrow, moon = await asyncio.gather(
+            self.async_moon_details(day, None),
+            self.async_moon_details(tomorrow, None),
+            self.hass.async_add_executor_job(self.model.moon_position, now),
+        )
+        moon_start, moon_end = next_transitions(
+            moon_today["periods"], moon_tomorrow["periods"], stamp, tomorrow["end"]
+        )
+        return {
+            **current,
+            "moon_above_terrain": moon["above_terrain"],
+            "moon_duration": sum(end - start for start, end in moon_today["periods"]),
+            "next_moon_above_terrain": moon_start,
+            "next_moon_below_terrain": moon_end,
         }
 
 

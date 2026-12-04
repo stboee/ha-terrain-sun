@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 from custom_components.terrain_sun.engine import (
     Horizon,
     SolarModel,
-    next_boundary,
     next_matching_day,
+    next_transitions,
     parse_horizon,
 )
 
@@ -220,9 +220,10 @@ class SolarTest(unittest.TestCase):
             day["totals"]["daylight"],
             day["totals"]["direct"] + day["totals"]["terrain_shade"],
         )
+        tomorrow = model.day(date(2026, 6, 22))
         self.assertEqual(
-            next_boundary(day, model.day(date(2026, 6, 22)), periods[0][0]),
-            periods[0][1],
+            next_transitions(periods, tomorrow["direct"], periods[0][0], tomorrow["end"]),
+            (periods[1][0], periods[0][1]),
         )
         self.assertTrue(
             {value for pair in periods for value in pair}.issubset(
@@ -235,9 +236,22 @@ class SolarTest(unittest.TestCase):
         day = model.day(date(2026, 12, 21))
         self.assertEqual(day["direct"], [])
         self.assertEqual(day["totals"]["terrain_shade"], day["totals"]["daylight"])
-        self.assertIsNone(
-            next_boundary(day, model.day(date(2026, 12, 22)), day["start"])
+        tomorrow = model.day(date(2026, 12, 22))
+        self.assertEqual(
+            next_transitions(day["direct"], tomorrow["direct"], day["start"], tomorrow["end"]),
+            (None, None),
         )
+
+    def test_next_transitions_join_continuous_visibility_at_midnight(self):
+        today = [(10, 20), (35, 100)]
+        tomorrow = [(100, 120), (150, 200)]
+        self.assertEqual(next_transitions(today, tomorrow, 90, 200), (150, 120))
+        self.assertEqual(next_transitions(today, tomorrow, 121, 200), (150, None))
+        self.assertEqual(next_transitions([(0, 100)], [(100, 200)], 90, 200), (None, None))
+
+    def test_a_real_transition_at_midnight_is_reported(self):
+        self.assertEqual(next_transitions([(20, 100)], [(110, 190)], 90, 200), (110, 100))
+        self.assertEqual(next_transitions([], [(100, 190)], 90, 200), (100, 190))
 
     def test_dst_duration_and_clock_bands(self):
         model = SolarModel(61.2, 10.4, FLAT, OSLO)
