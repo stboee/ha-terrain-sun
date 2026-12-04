@@ -10,10 +10,10 @@ Requires Home Assistant **2026.11.2** or later.
 
 1. Open **Settings → Marketplace → Add from link**. Connect to GitHub if Home Assistant asks you to.
 2. Enter `https://github.com/stboee/ha-terrain-sun` and install **Terrain Sun**.
-3. Add **Terrain Sun** under **Settings → Devices & services**. Choose a profile name and upload `horizon.txt` from PeakFinder using **Export → Horizon for Stellarium**.
+3. Add **Terrain Sun** under **Settings → Devices & services**. Choose a profile name and upload the [horizon file `horizon.txt`](#horizon-file).
 4. Reload the Home Assistant tab after setup. Edit the dashboard, open **Add card**, and search for **Terrain Sun**.
 
-To try the cards, use the [example profile from Øyer, Norway](examples/horizon.txt), which uses angle data from PeakFinder. The example uses the location set in Home Assistant. A PeakFinder export with coordinates uses the viewpoint stored in the file. All profiles use the Home Assistant time zone.
+To try the cards, use the [example profile from Øyer, Norway](examples/horizon.txt), which uses angle data from PeakFinder. The example uses the location set in Home Assistant.
 
 Marketplace downloads updates from GitHub Releases. Restart Home Assistant when prompted. The integration keeps your terrain profiles when you update.
 
@@ -26,6 +26,32 @@ Go to **Settings → Devices & services → Terrain Sun → Reconfigure** to add
 - Each profile has its own device, binary sensor for direct sun, and six sensors. A profile named Home can have entities such as `binary_sensor.terrain_sun_home_direct_sun` and `sensor.terrain_sun_home_direct_duration`. Renaming the profile keeps those IDs.
 
 When upgrading from a version that supported one profile, Terrain Sun names the existing profile **Home**, or **Hjemme** if Home Assistant is set to Norwegian. Sensors receive profile-specific entity IDs. Update any references to the old IDs in automations and dashboards.
+
+### Horizon file
+
+#### Download from PeakFinder
+
+1. Open [PeakFinder](https://www.peakfinder.com/) and select the viewpoint where you want to calculate the horizon.
+2. Choose **Export → Horizon for Stellarium** and download the ZIP package.
+3. Extract `horizon.txt` from the ZIP file and upload the text file to Terrain Sun.
+
+#### Create your own `horizon.txt`
+
+Save the file as plain UTF-8 text. Write the **azimuth first and the horizon elevation angle second**, both in degrees. Use one line per measurement, spaces or a tab between the numbers, and a decimal point. `#` starts a comment.
+
+```text
+# Azimuth  Elevation
+0          8.0
+90         3.5
+180       12.0
+270        5.0
+```
+
+- Azimuth runs clockwise from north (`0°`) via east (`90°`) and south (`180°`) to west (`270°`). `360°` is also north. If you include both `0°` and `360°`, use the same elevation angle for both.
+- Elevation ranges from `−90°` to `90°`. `0°` is horizontal, and negative angles are below horizontal.
+- Include at least three distinct directions, with less than `180°` between adjacent directions, including across north. Terrain Sun interpolates linearly between points.
+
+Terrain Sun uses the viewpoint's coordinates if they appear on a comment line, for example `# 61.27 N, 10.41 E`. Without coordinates, the integration uses the location set in Home Assistant. All profiles use the Home Assistant time zone.
 
 ## Cards
 

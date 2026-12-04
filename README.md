@@ -10,10 +10,10 @@ Krever Home Assistant **2026.11.2** eller nyere.
 
 1. Åpne **Innstillinger → Marketplace → Legg til fra lenke**. Koble til GitHub hvis Home Assistant ber om det.
 2. Legg til `https://github.com/stboee/ha-terrain-sun` og installer **Terrain Sun**.
-3. Legg til **Terrain Sun** under **Innstillinger → Enheter og tjenester**. Velg `horizon.txt` fra PeakFinder (**Export → Horizon for Stellarium**).
+3. Legg til **Terrain Sun** under **Innstillinger → Enheter og tjenester**. Velg et profilnavn og last opp [horisontfilen `horizon.txt`](#horisontfilen).
 4. Last inn Home Assistant-fanen på nytt etter oppsettet. Rediger dashboardet, åpne **Legg til kort → Etter kort** og søk etter **Terrain Sun**.
 
-For en første gjennomgang kan du bruke [eksempelprofilen fra Øyer](examples/horizon.txt), basert på vinkelverdier fra PeakFinder. Eksempelfilen bruker plasseringen i Home Assistant. En PeakFinder-eksport med koordinater bruker utsiktspunktet i eksporten. Alle profiler bruker tidssonen fra Home Assistant.
+For en første gjennomgang kan du bruke [eksempelprofilen fra Øyer](examples/horizon.txt), basert på vinkelverdier fra PeakFinder. Eksempelfilen bruker plasseringen i Home Assistant.
 
 Marketplace henter oppdateringer fra GitHub Releases. Start Home Assistant på nytt når Marketplace ber om det. Terrengprofilen ligger i integrasjonens konfigurasjon og følger med ved oppdatering.
 
@@ -26,6 +26,32 @@ Marketplace henter oppdateringer fra GitHub Releases. Start Home Assistant på n
 - Hver profil får en egen enhet med en fast entitet for direkte sol og seks sensorer. Eksempel for Hjemme er `binary_sensor.terrain_sun_hjemme_direct_sun` og `sensor.terrain_sun_hjemme_direct_duration`. Et nytt visningsnavn beholder de samme ID-ene.
 
 Ved oppdatering fra versjoner med én profil blir terrengdataene lagt i **Hjemme** (eller **Home** ved andre språk). Terrengsensorene får profilspesifikke entitets-ID-er. Oppdater eventuelle manuelle referanser til gamle ID-er i automasjoner og dashboard.
+
+### Horisontfilen
+
+#### Last ned fra PeakFinder
+
+1. Åpne [PeakFinder](https://www.peakfinder.com/) og velg utsiktspunktet der du vil beregne horisonten.
+2. Velg **Export → Horizon for Stellarium** («Horisont for Stellarium») og last ned ZIP-pakken.
+3. Pakk ut `horizon.txt` fra ZIP-filen og last opp tekstfilen i Terrain Sun.
+
+#### Lag `horizon.txt` selv
+
+Lagre filen som ren tekst i UTF-8. Skriv **azimut først og horisontens høydevinkel etterpå**, begge i grader. Bruk én linje per målepunkt, mellomrom eller tabulator mellom tallene og punktum som desimalskilletegn. `#` innleder en kommentar.
+
+```text
+# Azimut  Høydevinkel
+0         8.0
+90        3.5
+180      12.0
+270       5.0
+```
+
+- Azimut går med klokka fra nord (`0°`), via øst (`90°`) og sør (`180°`) til vest (`270°`). `360°` er også nord. Hvis du oppgir både `0°` og `360°`, må høydevinkelen være lik.
+- Høydevinkelen går fra `−90°` til `90°`. `0°` er vannrett, og negative verdier ligger under vannrett.
+- Oppgi minst tre ulike retninger og hold avstanden mellom naboretningene under `180°`, også over nord. Terrain Sun interpolerer lineært mellom punktene.
+
+Terrain Sun bruker utsiktspunktets koordinater hvis de står på en kommentarlinje, for eksempel `# 61.27 N, 10.41 E`. Uten koordinater bruker integrasjonen plasseringen i Home Assistant. Alle profiler bruker tidssonen fra Home Assistant.
 
 ## Kort
 
