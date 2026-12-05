@@ -139,6 +139,7 @@ const STYLES = /* css */ `
   .sun-line {stroke:var(--ts-sun);stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}
   .shade-line {stroke:var(--ts-nautical);stroke-width:1.7;stroke-dasharray:4 3;fill:none;vector-effect:non-scaling-stroke}
   .panorama {pointer-events:none}
+  .horizon-plot.has-panorama .sun-line {filter:drop-shadow(0 0 1px #40321e)}
   .panorama-ground {fill:#262626}
   .panorama-credit, .peak-description {margin:4px 0 0;color:var(--ts-muted);font-size:.75rem}
   .peak {cursor:pointer;fill:var(--ts-ink);stroke:var(--card-background-color,#fff);stroke-width:1.5}
@@ -1010,18 +1011,24 @@ class HorizonCard extends DatedCard {
     const showGround = imageBottom < bottom;
     // Let the ground reach one SVG unit into the image to cover its antialiased edge.
     const groundTop = Math.max(top, imageBottom - 1);
-    // PeakFinder's lower edge is close to #262626. Apply the same tone curve
-    // to the image and that ground color so the transition is continuous.
-    const tone = "0.31 0.56 0.81 0.88 0.93 0.96 0.98 0.99 1";
+    // PeakFinder draws light contours over an almost uniform #262626 base.
+    // Expand the 38–58 luminance range and map the contours to darker grays.
+    const contourTones = "0.90 0.70 0.54 0.43 0.36";
     const name = escape((index ? this.secondary : this.primary).name);
-    return `<svg class="horizon-plot" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightLabel ? ` · ${midnightLabel}` : ""}">
+    return `<svg class="horizon-plot${panorama ? " has-panorama" : ""}" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightLabel ? ` · ${midnightLabel}` : ""}">
       <defs>
         <clipPath id="${clip}"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/></clipPath>
         ${panorama ? `<filter id="${panoramaTone}" filterUnits="userSpaceOnUse" x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0"/>
           <feComponentTransfer>
-            <feFuncR type="table" tableValues="${tone}"/>
-            <feFuncG type="table" tableValues="${tone}"/>
-            <feFuncB type="table" tableValues="${tone}"/>
+            <feFuncR type="linear" slope="12.75" intercept="-1.9"/>
+            <feFuncG type="linear" slope="12.75" intercept="-1.9"/>
+            <feFuncB type="linear" slope="12.75" intercept="-1.9"/>
+          </feComponentTransfer>
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="${contourTones}"/>
+            <feFuncG type="table" tableValues="${contourTones}"/>
+            <feFuncB type="table" tableValues="${contourTones}"/>
           </feComponentTransfer>
         </filter>` : ""}
         ${showGround ? `<clipPath id="${groundClip}"><rect x="${left}" y="${f(groundTop)}" width="${right - left}" height="${f(bottom - groundTop)}"/></clipPath>` : ""}
