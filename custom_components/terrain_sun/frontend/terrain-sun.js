@@ -153,6 +153,7 @@ const STYLES = /* css */ `
   .legend .profile-key.secondary {border-color:var(--ts-compare);border-top-style:dashed}
   .horizon-pair {display:grid;gap:10px}
   .twilight-band {fill-opacity:.44}
+  .twilight-over-panorama .twilight-band {fill-opacity:.27}
   .moon-line {stroke:var(--ts-moon);stroke-width:2;stroke-linecap:round;fill:none;vector-effect:non-scaling-stroke}
   .moon-midnight-ring {fill:none;stroke:var(--ts-moon);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:all}
   .moon-marker {fill:#eef2f5;stroke:#435864;stroke-width:1.4;vector-effect:non-scaling-stroke}
@@ -1005,6 +1006,9 @@ class HorizonCard extends DatedCard {
       + (overlay ? this.peakMarkers(this.comparison, geometry, 1) : "");
     const clip = `horizon-clip-${index}`;
     const terrainFill = `${line}V${bottom}H${left}Z`;
+    const tintPanorama = Boolean(panorama && bands);
+    const skyClip = `twilight-sky-${index}`;
+    const terrainClip = `twilight-terrain-${index}`;
     const panoramaTone = `panorama-tone-${index}`;
     const groundClip = `panorama-ground-${index}`;
     const imageBottom = panorama ? y(panorama.bottom) : bottom;
@@ -1032,13 +1036,16 @@ class HorizonCard extends DatedCard {
           </feComponentTransfer>
         </filter>` : ""}
         ${showGround ? `<clipPath id="${groundClip}"><rect x="${left}" y="${f(groundTop)}" width="${right - left}" height="${f(bottom - groundTop)}"/></clipPath>` : ""}
+        ${tintPanorama ? `<clipPath id="${skyClip}"><path d="${line}V${top}H${left}Z"/></clipPath>
+          <clipPath id="${terrainClip}"><path d="${terrainFill}"/></clipPath>` : ""}
       </defs>
       <g clip-path="url(#${clip})">
-        ${bands}
         ${panorama ? `<g filter="url(#${panoramaTone})">
           ${showGround ? `<path class="panorama-ground" clip-path="url(#${groundClip})" d="${terrainFill}"/>` : ""}
           ${this.panoramaImages(panorama, geometry)}
         </g>` : ""}
+        ${tintPanorama ? `<g clip-path="url(#${skyClip})">${bands}</g>
+          <g class="twilight-over-panorama" clip-path="url(#${terrainClip})">${bands}</g>` : bands}
       </g>
       ${grid.join("")}
       <g clip-path="url(#${clip})">
