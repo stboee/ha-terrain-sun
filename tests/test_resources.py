@@ -37,7 +37,7 @@ class DashboardResourceTest(IsolatedAsyncioTestCase):
         self.assertEqual(resources.async_items(), [])
 
         with patch("custom_components.terrain_sun.remove_extra_js_url") as remove:
-            await async_remove_entry(hass, SimpleNamespace(entry_id="test"))
+            await async_remove_entry(hass, SimpleNamespace(entry_id="test", data={}))
         remove.assert_called_once_with(hass, MODULE_URL)
 
     async def test_existing_yaml_module_is_reused(self):

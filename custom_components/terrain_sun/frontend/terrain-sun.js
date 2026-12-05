@@ -13,6 +13,7 @@ const WORDS = {
     minElevation: "Nedre gradgrense", maxElevation: "Øvre gradgrense", autoElevation: "La feltet stå tomt for automatisk skalering.",
     horizonView: "Startvisning", viewMode: "Grafvisning", invalidView: "Velg en gyldig startvisning.",
     moonPath: "Månebane", moonMidnight: "Månen ved midnatt", showTwilight: "Vis skumring", showMoon: "Vis månen", moon: "Månen",
+    showPeaks: "Vis topper", showPanorama: "Vis panorama", panoramaFailed: "Kunne ikke laste panoramaet.",
     sunColumn: "sol", moonColumn: "måne", sunAndMoon: "Sol og måne nå", moonDetails: "Måneforhold",
     upperLimb: "Høyde, øvre rand", aboveTerrain: "Over terrenget nå", yes: "Ja", no: "Nei",
     moonPhase: "Månefase nå", moonPhaseAtNoon: "Månefase kl. 12", illuminated: "belyst",
@@ -31,7 +32,7 @@ const WORDS = {
     lastWeek: "Endring siste 7 dager", nextWeek: "Endring neste 7 dager",
     similarSun: "Neste gang det er så lyst", nextSunDate: "Neste dato med direkte sol", noMatch: "Ingen tilsvarende dato funnet",
     noSunFound: "Ingen dato med direkte sol funnet", lookupFailed: "Kunne ikke beregne datoen",
-    yearTotals: "Årssummer", annualSun: "Mulig direkte sol", annualDaylight: "Dagslys ved fri horisont",
+    yearTotals: "Årssummer", annualSun: "Mulig direkte sol", annualDaylight: "Mulig soltid ved fri horisont",
     seasons: "Neste solverv og jevndøgn", solstices: "Solverv", equinoxes: "Jevndøgn", eveningSun: "Kveldssol",
     spring_equinox: "Vårjevndøgn", summer_solstice: "Sommersolverv", autumn_equinox: "Høstjevndøgn", winter_solstice: "Vintersolverv",
     daySingle: "dag", dayPlural: "dager",
@@ -50,6 +51,7 @@ const WORDS = {
     minElevation: "Lower elevation limit", maxElevation: "Upper elevation limit", autoElevation: "Leave blank for automatic scaling.",
     horizonView: "Initial view", viewMode: "Chart view", invalidView: "Choose a valid initial view.",
     moonPath: "Moon path", moonMidnight: "Moon at midnight", showTwilight: "Show twilight", showMoon: "Show the moon", moon: "Moon",
+    showPeaks: "Show peaks", showPanorama: "Show panorama", panoramaFailed: "Could not load the panorama.",
     sunColumn: "sun", moonColumn: "moon", sunAndMoon: "Sun and moon now", moonDetails: "Moon conditions",
     upperLimb: "Upper limb elevation", aboveTerrain: "Above terrain now", yes: "Yes", no: "No",
     moonPhase: "Moon phase now", moonPhaseAtNoon: "Moon phase at noon", illuminated: "illuminated",
@@ -68,7 +70,7 @@ const WORDS = {
     lastWeek: "Change over the past 7 days", nextWeek: "Change over the next 7 days",
     similarSun: "Next day with this much sun", nextSunDate: "Next date with direct sun", noMatch: "No matching date found",
     noSunFound: "No date with direct sun found", lookupFailed: "Could not calculate the date",
-    yearTotals: "Annual totals", annualSun: "Potential direct sun", annualDaylight: "Daylight with a clear horizon",
+    yearTotals: "Annual totals", annualSun: "Potential direct sun", annualDaylight: "Potential sun with a clear horizon",
     seasons: "Upcoming solstices and equinoxes", solstices: "Solstices", equinoxes: "Equinoxes", eveningSun: "Evening sun",
     spring_equinox: "Spring equinox", summer_solstice: "Summer solstice", autumn_equinox: "Autumn equinox", winter_solstice: "Winter solstice",
     daySingle: "day", dayPlural: "days",
@@ -136,6 +138,11 @@ const STYLES = /* css */ `
   .cursor {stroke:#fff;stroke-width:1.8;vector-effect:non-scaling-stroke;filter:drop-shadow(1px 0 #233942)}
   .sun-line {stroke:var(--ts-sun);stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}
   .shade-line {stroke:var(--ts-nautical);stroke-width:1.7;stroke-dasharray:4 3;fill:none;vector-effect:non-scaling-stroke}
+  .panorama {opacity:.66;pointer-events:none}
+  .panorama-credit, .peak-description {margin:4px 0 0;color:var(--ts-muted);font-size:.75rem}
+  .peak {cursor:pointer;fill:var(--ts-ink);stroke:var(--card-background-color,#fff);stroke-width:1.5}
+  .peak.secondary {fill:var(--ts-compare)}
+  .peak:hover, .peak:focus-visible {stroke:var(--ts-sun);stroke-width:2.5}
   .terrain-fill {fill:var(--ts-civil);opacity:.24}
   .terrain-line {stroke:var(--ts-nautical);stroke-width:1.6;fill:none;vector-effect:non-scaling-stroke}
   .terrain-line.secondary, .annual-line.secondary {stroke:var(--ts-compare);stroke-dasharray:5 3}
@@ -163,7 +170,8 @@ const STYLES = /* css */ `
   .year-section {margin-top:12px;border-top:1px solid var(--ts-line);padding-top:10px}
   .year-section h3 {margin:0;font-size:.92rem;font-weight:625}
   .tone-direct {fill:var(--ts-sun);background:var(--ts-sun)}
-  .tone-daylight {fill:var(--ts-day);background:var(--ts-day)}
+  .tone-daylight {fill:#d5e5e9;background:#d5e5e9}
+  .tone-terrain_shade {fill:var(--ts-day);background:var(--ts-day)}
   .tone-civil {fill:var(--ts-civil);background:var(--ts-civil)}
   .tone-nautical {fill:var(--ts-nautical);background:var(--ts-nautical)}
   .tone-astronomical {fill:var(--ts-astronomical);background:var(--ts-astronomical)}
@@ -183,7 +191,7 @@ const STYLES = /* css */ `
 `;
 
 const phaseOrder = ["night", "astronomical", "nautical", "civil", "daylight"];
-const legendOrder = ["direct", "daylight", "civil", "nautical", "astronomical", "night"];
+const legendOrder = ["direct", "terrain_shade", "daylight", "civil", "nautical", "astronomical", "night"];
 const horizonHeights = {
   compact: { plot: 171, card: 5 }, normal: { plot: 255, card: 6 }, tall: { plot: 342, card: 7 },
 };
@@ -192,7 +200,7 @@ const f = value => Number(value).toFixed(2);
 const row = (label, value) => `<div class="row"><dt>${label}</dt><dd>${value}</dd></div>`;
 const toggler = (action, label, selected) =>
   `<button type="button" data-action="${action}" aria-pressed="${selected}">${label}</button>`;
-const tone = (phase, direct) => direct ? "direct" : phase;
+const tone = (phase, direct, shade) => direct ? "direct" : (shade ?? (phase === "daylight")) ? "terrain_shade" : phase;
 const normalize = value => ((value % 360) + 360) % 360;
 const isNorwegian = language => /^(nb|nn|no)(-|$)/i.test(language);
 const pickerLanguage = () =>
@@ -429,15 +437,18 @@ class SolarCard extends HTMLElement {
 
   legend(comparison = false) {
     return `<div class="legend">${comparison ? "" : legendOrder.map(key =>
-      `<span><i class="tone-${key}"></i>${key === "daylight" ? this.l.terrain_shade : this.l[key]}</span>`).join("")}
+      `<span><i class="tone-${key}"></i>${key === "daylight" ? this.l.daylight_phase : this.l[key]}</span>`).join("")}
       <span><i class="season-key"></i>${this.l.solstices}</span><span><i class="season-key equinox"></i>${this.l.equinoxes}</span></div>`;
   }
 
   timeline(day, zone, now = null, showClock = true) {
     const duration = day.end - day.start;
     if (!duration) return "";
-    const spans = day.bands.map(([start, end, phase, direct]) =>
-      `<span class="tone-${tone(phase, direct)}" style="left:${f((start - day.start) / duration * 100)}%;width:${f((end - start) / duration * 100)}%" title="${escape(direct ? this.l.direct : this.l[phase === "daylight" ? "terrain_shade" : phase])} ${this.formatClock(start, zone)}–${this.formatClock(end, zone, day.end)}"></span>`).join("");
+    const spans = day.bands.map(([start, end, phase, direct, , , shade]) => {
+      const kind = tone(phase, direct, shade);
+      const label = this.l[kind === "daylight" ? "daylight_phase" : kind];
+      return `<span class="tone-${kind}" style="left:${f((start - day.start) / duration * 100)}%;width:${f((end - start) / duration * 100)}%" title="${escape(label)} ${this.formatClock(start, zone)}–${this.formatClock(end, zone, day.end)}"></span>`;
+    }).join("");
     const marker = now >= day.start && now < day.end
       ? `<i style="left:${f((now - day.start) / duration * 100)}%"></i>` : "";
     const labels = [0, .25, .5, .75, 1].map(fraction =>
@@ -707,6 +718,92 @@ function pathSegments(path, bearing, start, stop) {
 }
 
 class HorizonCard extends DatedCard {
+  panoramas = new Map();
+  showPeaks = false;
+  showPanorama = false;
+
+  constructor() {
+    super();
+    this.shadowRoot.addEventListener("keydown", event => {
+      if (event.target.matches("[data-peak]") && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        this.handleClick(event);
+      }
+    });
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    for (const key of this.panoramas.keys()) this.releasePanorama(key);
+  }
+
+  releasePanorama(key) {
+    this.panoramas.get(key)?.value?.urls.forEach(url => URL.revokeObjectURL(url));
+    this.panoramas.delete(key);
+  }
+
+  applyData(result) {
+    super.applyData(result);
+    const ids = [this.data?.panorama_id, this.comparison?.panorama_id];
+    for (const key of this.panoramas.keys()) {
+      if (!ids.includes(key)) this.releasePanorama(key);
+    }
+    this.loadPanoramas();
+  }
+
+  loadPanoramas(retry = false) {
+    if (!this.showPanorama || !this.isConnected) return;
+    for (const [data, profile] of [[this.data, this.primary], [this.comparison, this.secondary]]) {
+      const key = data?.panorama_id;
+      if (!key) continue;
+      if (retry && this.panoramas.get(key)?.error) this.releasePanorama(key);
+      if (this.panoramas.has(key)) continue;
+      const state = {};
+      this.panoramas.set(key, state);
+      request(this._hass, "panorama", { profile_id: profile.id, panorama_id: key }).then(panorama => {
+        if (this.panoramas.get(key) !== state) return;
+        if (!panorama?.tiles?.length) throw new Error("Panorama is unavailable");
+        const urls = panorama.tiles.map(tile => {
+          const bytes = Uint8Array.from(atob(tile), character => character.charCodeAt(0));
+          return URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+        });
+        state.value = { ...panorama, tiles: undefined, urls };
+      }).catch(() => {
+        state.error = true;
+      }).finally(() => {
+        if (this.showPanorama && this.panoramas.get(key) === state) this.draw();
+      });
+    }
+  }
+
+  panoramaImages(panorama, geometry) {
+    if (!panorama) return "";
+    const { start, stop, x, y } = geometry;
+    const { urls, bottom, top } = panorama;
+    const width = 360 / urls.length;
+    const images = [];
+    for (let index = 0; index < urls.length; index += 1) {
+      const angle = panorama.start + index * width;
+      let left = angle + Math.floor((start - angle) / 360) * 360;
+      if (left + width <= start) left += 360;
+      for (; left < stop; left += 360) {
+        images.push(`<image class="panorama" href="${urls[index]}" x="${f(x(left))}" y="${f(y(top))}" width="${f(x(left + width) - x(left))}" height="${f(y(bottom) - y(top))}" preserveAspectRatio="none"/>`);
+      }
+    }
+    return images.join("");
+  }
+
+  peakMarkers(data, geometry, index) {
+    if (!this.showPeaks || !data.peaks) return "";
+    const { start, stop, low, high, x, y, bearing } = geometry;
+    return data.peaks.map(([azimuth, altitude, name]) => {
+      const angle = bearing(azimuth);
+      if (angle < start || angle > stop || altitude < low || altitude > high) return "";
+      const label = `${name} · ${azimuth}° / ${altitude}°`;
+      return `<circle class="peak${index ? " secondary" : ""}" cx="${f(x(angle))}" cy="${f(y(altitude))}" r="4.5" tabindex="0" role="button" aria-label="${escape(label)}" data-peak="${escape(label)}"><title>${escape(label)}</title></circle>`;
+    }).join("");
+  }
+
   static getConfigForm() {
     const { schema, computeLabel } = super.getConfigForm();
     const words = pickerWords();
@@ -772,7 +869,21 @@ class HorizonCard extends DatedCard {
   }
 
   handleClick(event) {
+    const peak = event.target.closest("[data-peak]");
+    if (peak) {
+      this.shadowRoot.querySelector(".peak-description").textContent = peak.dataset.peak;
+      return;
+    }
     const { action } = event.target.dataset;
+    if (action === "show-peaks" || action === "show-panorama") {
+      if (action === "show-peaks") this.showPeaks = !this.showPeaks;
+      else {
+        this.showPanorama = !this.showPanorama;
+        this.loadPanoramas(true);
+      }
+      this.draw();
+      return;
+    }
     const modeButton = Object.hasOwn(horizonViews, action);
     if (modeButton || action === "show-twilight") {
       if (modeButton) {
@@ -789,7 +900,7 @@ class HorizonCard extends DatedCard {
   draw() {
     const action = this.shadowRoot.activeElement?.dataset.action;
     super.draw();
-    if (Object.hasOwn(horizonViews, action) || action === "show-twilight") {
+    if (Object.hasOwn(horizonViews, action) || ["show-twilight", "show-peaks", "show-panorama"].includes(action)) {
       requestAnimationFrame(() => {
         if (!this.shadowRoot.activeElement) this.shadowRoot.querySelector(`[data-action="${action}"]`)?.focus();
       });
@@ -887,11 +998,15 @@ class HorizonCard extends DatedCard {
       midnightLabel = `${this.l.moonMidnight} · ${date} · ${this.formatClock(stamp, zone)}`;
       midnightMarker = `<circle class="moon-midnight-ring" cx="${f(x(midnightBearing))}" cy="${f(y(altitude))}" r="5"><title>${midnightLabel}</title></circle>`;
     }
+    const panorama = this.showPanorama ? this.panoramas.get(data.panorama_id)?.value : null;
+    const peaks = this.peakMarkers(data, geometry, index)
+      + (overlay ? this.peakMarkers(this.comparison, geometry, 1) : "");
     const clip = `horizon-clip-${index}`;
     const name = escape((index ? this.secondary : this.primary).name);
     return `<svg class="horizon-plot" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightLabel ? ` · ${midnightLabel}` : ""}">
       <defs><clipPath id="${clip}"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/></clipPath></defs>
       <g clip-path="url(#${clip})">${bands}</g>
+      <g clip-path="url(#${clip})">${this.panoramaImages(panorama, geometry)}</g>
       ${grid.join("")}
       <g clip-path="url(#${clip})">
         <path class="terrain-fill" d="${line}V${bottom}H${left}Z"/>
@@ -902,6 +1017,7 @@ class HorizonCard extends DatedCard {
         ${lunarLine ? `<path class="moon-line" d="${lunarLine}"/>` : ""}
         ${sunMarker}
         ${moonMarker}
+        ${peaks}
       </g>
       ${midnightMarker}
     </svg>`;
@@ -948,7 +1064,9 @@ class HorizonCard extends DatedCard {
     const other = this.comparison;
     const twilight = this.showTwilight && Array.isArray(phase_limits);
     const waitingForMoon = this.wantsMoonPath && (!this.data.moon_path || (other && !other.moon_path));
-    const pairedPaths = other && (this.mode === "sun" || this.wantsMoonPath);
+    const panoramas = [this.data.panorama_id, other?.panorama_id].filter(Boolean);
+    const pairedPaths = other && (this.mode === "sun" || this.wantsMoonPath || (this.showPanorama && panoramas.length));
+    const hasPeaks = this.data.peaks?.length || other?.peaks?.length;
     const overlay = other && !pairedPaths;
     const legend = `<div class="legend"><span><i class="tone-direct"></i>${this.l.direct}</span>${overlay ? "" : `<span><i class="tone-nautical"></i>${this.l.profile}</span>`}
       <span>${this.l.sunPath} (${this.l.sunCenter})${overlay ? ` · ${escape(this.primary.name)}` : ""}</span>
@@ -964,13 +1082,30 @@ class HorizonCard extends DatedCard {
         : this.chart(twilight, geometry, 0, overlay);
       plot += legend + (overlay ? this.profileLegend() : "");
     }
+    const credits = new Set();
+    if (this.showPanorama) {
+      for (const id of panoramas) {
+        const panorama = this.panoramas.get(id)?.value;
+        if (!panorama?.attribution) continue;
+        const license = /CC BY 4\.0/i.test(panorama.license)
+          ? ' · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>'
+          : panorama.license ? ` · ${escape(panorama.license)}` : "";
+        credits.add(escape(panorama.attribution) + license);
+      }
+    }
+    const panoramaFailed = this.showPanorama && panoramas.some(id => this.panoramas.get(id)?.error);
     return `<header><h2>${this.title}</h2><span class="date">${this.formatDate(day.date)}</span></header>
       ${this.profileControls()}
       <div class="controls"><div class="view-modes" role="group" aria-label="${this.l.viewMode}">
         ${Object.entries(horizonViews).map(([mode, label]) => toggler(mode, this.l[label], mode === this.mode)).join("")}</div>
-        ${toggler("show-twilight", this.l.showTwilight, this.showTwilight)}</div>
+        ${toggler("show-twilight", this.l.showTwilight, this.showTwilight)}
+        ${hasPeaks ? toggler("show-peaks", this.l.showPeaks, this.showPeaks) : ""}
+        ${panoramas.length ? toggler("show-panorama", this.l.showPanorama, this.showPanorama) : ""}</div>
       ${this.dateControls(this.selectedDate ?? today, ...this.dateBounds())}
       ${plot}
+      ${this.showPeaks && hasPeaks ? '<p class="peak-description" aria-live="polite"></p>' : ""}
+      ${credits.size ? `<p class="panorama-credit">${[...credits].join(" · ")}</p>` : ""}
+      ${panoramaFailed ? `<p class="panorama-credit" role="status">${this.l.panoramaFailed}</p>` : ""}
       ${this.renderConditions()}
       ${this.renderMoonDetails()}`;
   }
@@ -1092,14 +1227,16 @@ class YearCard extends SolarCard {
     };
     if (!compared) days.forEach((day, index) => {
       if (this.mode === "clock") {
-        for (const [,, phase, direct, clockStart, clockEnd] of day.bands) {
-          section(index, clockStart, clockEnd, tone(phase, direct));
+        for (const [,, phase, direct, clockStart, clockEnd, shade] of day.bands) {
+          section(index, clockStart, clockEnd, tone(phase, direct, shade));
         }
       } else {
         const sums = Object.fromEntries(legendOrder.map(phase => [phase, 0]));
-        for (const [start, end, phase, direct] of day.bands) sums[tone(phase, direct)] += end - start;
+        for (const [start, end, phase, direct, , , shade] of day.bands) {
+          sums[tone(phase, direct, shade)] += end - start;
+        }
         let baseline = 0;
-        for (const key of [...phaseOrder, "direct"]) {
+        for (const key of [...phaseOrder, "terrain_shade", "direct"]) {
           section(index, baseline, baseline + sums[key], key);
           baseline += sums[key];
         }
@@ -1160,10 +1297,13 @@ class YearCard extends SolarCard {
     const percent = new Intl.NumberFormat(this.locale, {
       style: "percent", maximumFractionDigits: 1,
     });
-    const shade = data => hours(data.terrain_shade) + (data.daylight > 0 ? ` · ${percent.format(data.terrain_shade / data.daylight)}` : "");
+    const shade = data => {
+      const reference = data.clear_horizon ?? data.daylight;
+      return hours(data.terrain_shade) + (reference > 0 ? ` · ${percent.format(data.terrain_shade / reference)}` : "");
+    };
     const annualRows = [
       [this.l.annualSun, data => hours(data.direct)],
-      [this.l.annualDaylight, data => hours(data.daylight)],
+      [this.l.annualDaylight, data => hours(data.clear_horizon ?? data.daylight)],
       [this.l.terrain_shade, shade],
     ];
     const annual = compared ? this.comparisonTable(annualRows.map(([label, value]) => [label, value(totals), value(compared.totals)]), this.l.yearTotals)

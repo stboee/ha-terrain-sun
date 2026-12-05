@@ -11,9 +11,11 @@ from unicodedata import combining, normalize
 from zoneinfo import ZoneInfo
 
 import probatio as vol
+from aiohttp import web
+from homeassistant.auth.permissions.const import CAT_CONFIG_ENTRIES
 from homeassistant.components import lovelace, websocket_api
 from homeassistant.components.frontend import add_extra_js_url, remove_extra_js_url
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import HomeAssistantView, KEY_HASS, StaticPathConfig, require_admin
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -21,10 +23,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
-from .engine import PHASE_LIMITS, SUNRISE, Horizon, SolarModel, next_matching_day, next_transitions
+from .engine import PHASE_LIMITS, Horizon, SolarModel, next_matching_day, next_transitions
+from .profile_data import export_horizon
 
 DOMAIN = "terrain_sun"
 PLATFORMS = (Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SELECT)
@@ -46,6 +50,8 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
         )
         self.profile_id = profile_id
         self.profile_name = profile["name"]
+        self.peaks = profile.get("peaks", [])
+        self.panorama_id = profile.get("panorama_id")
         self.device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry.entry_id}_{profile_id}")},
             name=f"Terrain Sun – {self.profile_name}",
@@ -61,6 +67,7 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
         self._year_lock = asyncio.Lock()
 
     async def _async_day(self, today: date) -> dict:
+        """Return cached day data. Copy any nested values before changing them."""
         async with self._day_lock:
             if today not in self._days:
                 day = await self.hass.async_add_executor_job(self.model.day, today)
@@ -87,7 +94,7 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
             return self._moon_paths[bounds]
 
     async def async_moon_details(self, day: dict, now: datetime | None) -> dict:
-        """Reuse daily lunar data while keeping today's position and phase current."""
+        """Return lunar data with optional live values. Treat nested values as read-only."""
         start = day["start"]
         async with self._day_lock:
             if start not in self._moon_days:
@@ -122,7 +129,7 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
             ],
             "totals": {
                 key: sum(day["totals"][key] for day in days)
-                for key in ("direct", "daylight", "terrain_shade")
+                for key in ("direct", "daylight", "terrain_shade", "clear_horizon")
             },
         }
 
@@ -204,7 +211,7 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
             "next": min((event for event in (sun_start, sun_end) if event is not None), default=None),
             "next_direct_sun_start": sun_start,
             "next_direct_sun_end": sun_end,
-            "terrain_shade_now": pos.elevation >= SUNRISE and not direct,
+            "terrain_shade_now": pos.upper_limb >= 0 and not direct,
         }
         if not include_moon:
             return current
@@ -262,10 +269,57 @@ def async_set_default_profile(
         async_dispatcher_send(hass, f"{DOMAIN}_{entry.entry_id}_{DEFAULT_PROFILE}")
 
 
+def profile_lock(hass: HomeAssistant) -> asyncio.Lock:
+    """Serialize profile and panorama changes, including during first setup."""
+    return hass.data.setdefault(DOMAIN, {}).setdefault("profile_lock", asyncio.Lock())
+
+
+def panorama_store(hass: HomeAssistant, panorama_id: str) -> Store:
+    """Store images separately so profile configuration stays small."""
+    return Store(hass, 1, f"{DOMAIN}.panorama.{panorama_id}", private=True)
+
+
+async def async_remove_unused_panorama(hass: HomeAssistant, panorama_id: str | None) -> None:
+    if panorama_id is None or any(
+        profile.get("panorama_id") == panorama_id
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        for profile in entry.data.get("profiles", {}).values()
+    ):
+        return
+    await panorama_store(hass, panorama_id).async_remove()
+
+
+class HorizonDownloadView(HomeAssistantView):
+    """Download the exact horizon used by a configured profile."""
+
+    url = "/api/terrain_sun/horizon/{entry_id}/{profile_id}"
+    name = "api:terrain_sun:horizon"
+
+    @require_admin(perm_category=CAT_CONFIG_ENTRIES, permission="add")
+    async def get(self, request, entry_id, profile_id):
+        hass = request.app[KEY_HASS]
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is None or entry.domain != DOMAIN or profile_id not in entry.data["profiles"]:
+            raise web.HTTPNotFound()
+        profile = entry.data["profiles"][profile_id]
+        runtime = hass.data[DOMAIN]["entries"].get(entry_id)
+        if runtime is not None and profile_id in runtime.runtime_data:
+            model = runtime.runtime_data[profile_id].model
+            lat, lon, horizon = model.latitude, model.longitude, model.horizon
+        else:
+            lat, lon = profile["coordinates"] or (hass.config.latitude, hass.config.longitude)
+            horizon = Horizon(tuple(profile["bearings"]), tuple(profile["elevations"]))
+        return web.Response(
+            text=export_horizon(horizon, lat, lon, profile.get("viewpoint_altitude")),
+            content_type="text/plain",
+            headers={"Content-Disposition": 'attachment; filename="horizon.txt"', "Cache-Control": "no-store"},
+        )
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "terrain_sun/data",
-        vol.Required("view"): vol.In(("profiles", "now", "horizon", "day", "year", "similar_sun")),
+        vol.Required("view"): vol.In(("profiles", "now", "horizon", "day", "year", "similar_sun", "panorama")),
         vol.Optional("profile_id"): str,
         vol.Optional("date"): str,
         vol.Optional("year"): int,
@@ -273,6 +327,7 @@ def async_set_default_profile(
         vol.Optional("moon_path"): bool,
         vol.Optional("moon_round"): bool,
         vol.Optional("moon_details"): bool,
+        vol.Optional("panorama_id"): str,
     }
 )
 @websocket_api.async_response
@@ -303,6 +358,13 @@ async def _async_get_data(hass, connection, message):
     runtime = entry.runtime_data.get(message.get("profile_id", default_id))
     if runtime is None:
         connection.send_error(message["id"], "profile_not_found", "Terrain Sun profile is unavailable")
+        return
+    if view == "panorama":
+        panorama = (
+            await panorama_store(hass, runtime.panorama_id).async_load()
+            if runtime.panorama_id and message.get("panorama_id") == runtime.panorama_id else None
+        )
+        connection.send_result(message["id"], panorama)
         return
     now = datetime.now(UTC)
     today = now.astimezone(runtime.model.zone).date()
@@ -345,6 +407,10 @@ async def _async_get_data(hass, connection, message):
                 )
                 result["today"] = today.isoformat()
                 result["phase_limits"] = PHASE_LIMITS
+                if runtime.peaks:
+                    result["peaks"] = runtime.peaks
+                if runtime.panorama_id:
+                    result["panorama_id"] = runtime.panorama_id
                 live_moon = day == today and message.get("moon")
                 if message.get("moon_details"):
                     moon_details = await runtime.async_moon_details(
@@ -375,11 +441,12 @@ async def _async_get_data(hass, connection, message):
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Serve the versioned card module and register the chart API."""
-    hass.data[DOMAIN] = {"entries": {}}
+    hass.data.setdefault(DOMAIN, {})["entries"] = {}
     cards = Path(__file__).parent / "frontend" / "terrain-sun.js"
     await hass.http.async_register_static_paths(
         [StaticPathConfig(RESOURCE, str(cards), False)]
     )
+    hass.http.register_view(HorizonDownloadView)
     websocket_api.async_register_command(hass, _async_get_data)
     return True
 
@@ -467,6 +534,10 @@ async def async_migrate_entry(hass: HomeAssistant, entry: TerrainConfigEntry) ->
 
 async def async_remove_entry(hass: HomeAssistant, entry: TerrainConfigEntry) -> None:
     """Clean up only our dashboard resource when the integration is removed."""
+    async with profile_lock(hass):
+        panoramas = {profile.get("panorama_id") for profile in entry.data.get("profiles", {}).values()}
+        for panorama_id in panoramas:
+            await async_remove_unused_panorama(hass, panorama_id)
     if any(
         other.entry_id != entry.entry_id
         for other in hass.config_entries.async_entries(DOMAIN)

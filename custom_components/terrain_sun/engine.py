@@ -35,7 +35,8 @@ PHASES = ("night", "astronomical", "nautical", "civil", "daylight")
 GOLDEN_LIMITS = (-4.0, 6.0)
 SAMPLE_SECONDS = 60
 PEAKFINDER_COORDS = re.compile(
-    r"(\d+(?:\.\d+)?)\s*°?\s*([NS])\s*,\s*(\d+(?:\.\d+)?)\s*°?\s*([EW])",
+    r"#\s*(?:Location:\s*)?(\d+(?:\.\d+)?)\s*°?\s*([NS])\s*,\s*"
+    r"(\d+(?:\.\d+)?)\s*°?\s*([EW])(?:\s+[+-]?\d+(?:\.\d+)?\s*m){0,2}",
     re.IGNORECASE,
 )
 
@@ -60,6 +61,10 @@ class Horizon:
         )
 
 
+class ConflictingCoordinatesError(ValueError):
+    """The horizon names more than one viewpoint."""
+
+
 def parse_horizon(text: str) -> tuple[Horizon, tuple[float, float] | None]:
     """Read a Stellarium horizon export with optional PeakFinder coordinates."""
     points: dict[float, float] = {}
@@ -67,14 +72,17 @@ def parse_horizon(text: str) -> tuple[Horizon, tuple[float, float] | None]:
     for line_number, line in enumerate(text.splitlines(), 1):
         line = line.strip()
         if line.startswith("#"):
-            if match := PEAKFINDER_COORDS.search(line):
+            if match := PEAKFINDER_COORDS.fullmatch(line):
                 lat, north, lon, east = match.groups()
-                coordinates = (
+                parsed = (
                     float(lat) * (-1 if north.upper() == "S" else 1),
                     float(lon) * (-1 if east.upper() == "W" else 1),
                 )
-                if abs(coordinates[0]) > 90 or abs(coordinates[1]) > 180:
+                if abs(parsed[0]) > 90 or abs(parsed[1]) > 180:
                     raise ValueError("Coordinates outside their valid range")
+                if coordinates is not None and parsed != coordinates:
+                    raise ConflictingCoordinatesError("Conflicting coordinates in horizon file")
+                coordinates = parsed
         elif line:
             try:
                 bearing, elevation = map(float, line.partition("#")[0].split())
@@ -112,6 +120,7 @@ class Interval:
     end: int
     phase: str
     direct: bool
+    above_clear_horizon: bool
 
 
 def _refraction(elevation: float) -> float:
@@ -339,9 +348,11 @@ class SolarModel:
                 upcoming[event["kind"]] = {**event, "days": days}
         return list(upcoming.values())
 
-    def _values(self, position: Position) -> tuple[float, float]:
-        return position.elevation, position.upper_limb - self.horizon.at(
-            position.azimuth
+    def _values(self, position: Position) -> tuple[float, float, float]:
+        return (
+            position.elevation,
+            position.upper_limb - self.horizon.at(position.azimuth),
+            position.upper_limb,
         )
 
     def day(self, day: date, *, details: bool = True) -> dict:
@@ -356,7 +367,7 @@ class SolarModel:
         before = self._values(self.position(left))
         for right in (*range(start + SAMPLE_SECONDS, end, SAMPLE_SECONDS), end):
             after = self._values(self.position(right))
-            for axis, levels in enumerate((thresholds, (0.0,))):
+            for axis, levels in enumerate((thresholds, (0.0,), (0.0,))):
                 lower, upper = sorted((before[axis], after[axis]))
                 for target in levels:
                     if lower < target <= upper:
@@ -375,23 +386,24 @@ class SolarModel:
         intervals: list[Interval] = []
         golden: list[tuple[int, int]] = []
         for left, right in pairwise(boundaries):
-            elevation, clearance = self._values(self.position((left + right) / 2))
+            elevation, clearance, upper_limb = self._values(self.position((left + right) / 2))
             phase = PHASES[bisect_right(PHASE_LIMITS, elevation)]
             direct = clearance >= 0
+            above_clear_horizon = upper_limb >= 0
             if details and GOLDEN_LIMITS[0] <= elevation < GOLDEN_LIMITS[1]:
                 if golden and golden[-1][1] == left:
                     golden[-1] = (golden[-1][0], right)
                 else:
                     golden.append((left, right))
-            if intervals and (intervals[-1].phase, intervals[-1].direct) == (
-                phase,
-                direct,
-            ):
-                intervals[-1] = Interval(intervals[-1].start, right, phase, direct)
-            else:
-                intervals.append(Interval(left, right, phase, direct))
+            if intervals:
+                previous = intervals[-1]
+                if (previous.phase, previous.direct, previous.above_clear_horizon) == (
+                    phase, direct, above_clear_horizon
+                ):
+                    left = intervals.pop().start
+            intervals.append(Interval(left, right, phase, direct, above_clear_horizon))
 
-        totals = dict.fromkeys((*PHASES, "direct", "terrain_shade"), 0)
+        totals = dict.fromkeys((*PHASES, "direct", "terrain_shade", "clear_horizon"), 0)
         direct_periods: list[tuple[int, int]] = []
         for item in intervals:
             seconds = item.end - item.start
@@ -402,15 +414,18 @@ class SolarModel:
                     direct_periods[-1] = (direct_periods[-1][0], item.end)
                 else:
                     direct_periods.append((item.start, item.end))
-            elif item.phase == "daylight":
-                totals["terrain_shade"] += seconds
+            if item.above_clear_horizon:
+                totals["clear_horizon"] += seconds
+                if not item.direct:
+                    totals["terrain_shade"] += seconds
         bands = []
         for item in intervals:
             for begin, finish, clock_begin, clock_finish in self._clock_segments(
                 item.start, item.end
             ):
                 bands.append(
-                    [begin, finish, item.phase, item.direct, clock_begin, clock_finish]
+                    [begin, finish, item.phase, item.direct, clock_begin, clock_finish,
+                     item.above_clear_horizon and not item.direct]
                 )
         return {
             "date": day.isoformat(),

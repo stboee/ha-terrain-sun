@@ -3,10 +3,11 @@
     "step": {
       "user": {
         "title": "Import your horizon",
-        "description": "Choose a PeakFinder Stellarium horizon export (horizon.txt). The coordinates in the file determine the viewpoint. If the file has no coordinates, Terrain Sun uses the Home Assistant location.",
+        "description": "Choose a PeakFinder ZIP export or horizon.txt. The coordinates define the viewpoint. If a new profile has no coordinates, the Home Assistant location is used.",
         "data": {
           "name": "Profile name",
-          "profile": "Horizon file"
+          "profile": "Terrain data",
+          "viewpoint_altitude": "Viewpoint elevation above sea level (optional)"
         }
       },
       "reconfigure": {
@@ -14,8 +15,9 @@
         "menu_options": {
           "set_default_profile": "Choose default profile",
           "add_profile": "Add a profile",
-          "choose_profile": "Edit a profile",
-          "remove_profile": "Remove a profile"
+          "choose_profile": "Edit profile / import terrain data",
+          "remove_profile": "Remove a profile",
+          "export_profile": "Export horizon file"
         }
       },
       "set_default_profile": {
@@ -27,10 +29,11 @@
       },
       "add_profile": {
         "title": "Add a profile",
-        "description": "Choose a PeakFinder Stellarium horizon export (horizon.txt). The coordinates in the file determine the viewpoint. If the file has no coordinates, Terrain Sun uses the Home Assistant location.",
+        "description": "Choose a PeakFinder ZIP export or horizon.txt. The coordinates define the viewpoint. If a new profile has no coordinates, the Home Assistant location is used.",
         "data": {
           "name": "Profile name",
-          "profile": "Horizon file"
+          "profile": "Terrain data",
+          "viewpoint_altitude": "Viewpoint elevation above sea level (optional)"
         }
       },
       "choose_profile": {
@@ -41,10 +44,11 @@
       },
       "edit_profile": {
         "title": "Edit a profile",
-        "description": "Change the name or select a new horizon.txt for this profile. Leaving the file field empty keeps the terrain data.",
+        "description": "Import a PeakFinder ZIP export, horizon.txt or a gazetteer file with peak labels. Leave the upload blank to edit only the profile name or elevation.",
         "data": {
           "name": "Profile name",
-          "profile": "Horizon file"
+          "profile": "Terrain data",
+          "viewpoint_altitude": "Viewpoint elevation above sea level (optional)"
         }
       },
       "remove_profile": {
@@ -54,18 +58,39 @@
           "profile_id": "Terrain profile",
           "confirm": "I want to remove the profile and its entities"
         }
+      },
+      "export_profile": {
+        "title": "Export horizon file",
+        "description": "Select the profile whose horizon.txt you want to download.",
+        "data": {
+          "profile_id": "Terrain profile"
+        }
+      },
+      "confirm_import": {
+        "title": "Confirm terrain data import",
+        "description": "Horizon points **{points}** · peaks **{peaks}** · panorama tiles **{tiles}**.\n\nThe import replaces existing data for each part with a count greater than zero. Parts that could not be read **{omitted}**.",
+        "data": {
+          "confirm": "Save the terrain data shown above"
+        }
       }
     },
     "error": {
-      "invalid_profile": "Could not read the horizon. Use a UTF-8 text file with azimuth and elevation pairs covering the full compass.",
+      "invalid_profile": "Could not read the terrain data. Check the file format and whether the horizon contains conflicting coordinates.",
       "empty_name": "Enter a profile name.",
       "name_in_use": "Another profile uses this name.",
-      "confirm_removal": "Confirm that you want to remove the profile."
+      "confirm_removal": "Confirm that you want to remove the profile.",
+      "different_observer": "The file uses a different viewpoint. Choose Add profile to save it as a new profile.",
+      "horizon_required": "Import a horizon before adding peak labels.",
+      "conflicting_coordinates": "The file names more than one viewpoint. Keep the coordinate line for this horizon."
     },
     "abort": {
       "default_profile_saved": "The default profile has been saved.",
       "last_profile": "Terrain Sun needs at least one terrain profile.",
-      "unknown_profile": "This terrain profile no longer exists."
+      "unknown_profile": "This terrain profile no longer exists.",
+      "download_ready": "[Download horizon.txt]({url}). The link is valid for five minutes.",
+      "profile_changed": "The profile changed while the import was open. Reopen the profile.",
+      "name_in_use": "Another profile uses this name.",
+      "storage_error": "The panorama could not be saved. Try importing it again."
     }
   },
   "entity": {

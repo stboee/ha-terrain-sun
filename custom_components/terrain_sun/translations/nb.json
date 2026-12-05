@@ -3,10 +3,11 @@
     "step": {
       "user": {
         "title": "Importer horisonten",
-        "description": "Velg en Stellarium-eksport fra PeakFinder (horizon.txt). Koordinatene i filen angir utsiktspunktet. Hvis filen mangler koordinater, brukes plasseringen fra Home Assistant.",
+        "description": "Velg en PeakFinder ZIP-pakke eller en horizon.txt. Koordinatene angir utsiktspunktet. Hvis en ny profil mangler koordinater, brukes plasseringen fra Home Assistant.",
         "data": {
           "name": "Profilnavn",
-          "profile": "Horisontfil"
+          "profile": "Terrengdata",
+          "viewpoint_altitude": "Utsiktspunktets høyde over havet (valgfritt)"
         }
       },
       "reconfigure": {
@@ -14,8 +15,9 @@
         "menu_options": {
           "set_default_profile": "Velg standardprofil",
           "add_profile": "Legg til profil",
-          "choose_profile": "Rediger profil",
-          "remove_profile": "Fjern profil"
+          "choose_profile": "Rediger profil / importer terrengdata",
+          "remove_profile": "Fjern profil",
+          "export_profile": "Eksporter horisontfil"
         }
       },
       "set_default_profile": {
@@ -27,10 +29,11 @@
       },
       "add_profile": {
         "title": "Legg til profil",
-        "description": "Velg en Stellarium-eksport fra PeakFinder (horizon.txt). Koordinatene i filen angir utsiktspunktet. Hvis filen mangler koordinater, brukes plasseringen fra Home Assistant.",
+        "description": "Velg en PeakFinder ZIP-pakke eller en horizon.txt. Koordinatene angir utsiktspunktet. Hvis en ny profil mangler koordinater, brukes plasseringen fra Home Assistant.",
         "data": {
           "name": "Profilnavn",
-          "profile": "Horisontfil"
+          "profile": "Terrengdata",
+          "viewpoint_altitude": "Utsiktspunktets høyde over havet (valgfritt)"
         }
       },
       "choose_profile": {
@@ -41,10 +44,11 @@
       },
       "edit_profile": {
         "title": "Rediger profil",
-        "description": "Endre navnet eller velg en ny horizon.txt for denne profilen. Tomt filfelt beholder terrengdataene.",
+        "description": "Importer en PeakFinder ZIP-pakke, horizon.txt eller en gazetteer-fil med toppnavn. La filfeltet stå tomt for å bare oppdatere profilens navn eller høyde over havet.",
         "data": {
           "name": "Profilnavn",
-          "profile": "Horisontfil"
+          "profile": "Terrengdata",
+          "viewpoint_altitude": "Utsiktspunktets høyde over havet (valgfritt)"
         }
       },
       "remove_profile": {
@@ -54,18 +58,39 @@
           "profile_id": "Terrengprofil",
           "confirm": "Jeg vil fjerne profilen og entitetene"
         }
+      },
+      "export_profile": {
+        "title": "Eksporter horisontfil",
+        "description": "Velg profilen du vil laste ned horizon.txt for.",
+        "data": {
+          "profile_id": "Terrengprofil"
+        }
+      },
+      "confirm_import": {
+        "title": "Bekreft import av terrengdata",
+        "description": "Horisontpunkter **{points}** · topper **{peaks}** · panoramafliser **{tiles}**.\n\nVed import erstattes eksisterende data for hver del med et antall over null. Deler som ikke kunne leses **{omitted}**.",
+        "data": {
+          "confirm": "Lagre de viste terrengdataene"
+        }
       }
     },
     "error": {
-      "invalid_profile": "Kunne ikke lese horisonten. Bruk en UTF-8-tekstfil med par av azimut og høydevinkel som dekker hele kompasset.",
+      "invalid_profile": "Kunne ikke lese terrengdataene. Sjekk filformatet og at horisonten ikke inneholder motstridende koordinater.",
       "empty_name": "Skriv et profilnavn.",
       "name_in_use": "En annen profil bruker dette navnet.",
-      "confirm_removal": "Bekreft at du vil fjerne profilen."
+      "confirm_removal": "Bekreft at du vil fjerne profilen.",
+      "different_observer": "Filen har et annet utsiktspunkt. Bruk «Legg til profil» for å lagre det som en ny profil.",
+      "horizon_required": "Importer en horisont før du legger til toppnavn.",
+      "conflicting_coordinates": "Filen oppgir flere ulike utsiktspunkter. Behold koordinatlinjen som hører til horisonten."
     },
     "abort": {
       "default_profile_saved": "Standardprofilen er lagret.",
       "last_profile": "Terrain Sun må ha minst én terrengprofil.",
-      "unknown_profile": "Denne terrengprofilen finnes ikke lenger."
+      "unknown_profile": "Denne terrengprofilen finnes ikke lenger.",
+      "download_ready": "[Last ned horizon.txt]({url}). Lenken er gyldig i fem minutter.",
+      "profile_changed": "Profilen ble endret mens importen var åpen. Åpne profilen på nytt.",
+      "name_in_use": "En annen profil bruker dette navnet.",
+      "storage_error": "Panoramaet kunne ikke lagres. Prøv å importere på nytt."
     }
   },
   "entity": {

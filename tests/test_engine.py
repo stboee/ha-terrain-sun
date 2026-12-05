@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 from custom_components.terrain_sun.engine import (
+    ConflictingCoordinatesError,
     Horizon,
     SolarModel,
     next_matching_day,
@@ -86,6 +87,25 @@ class SolarTest(unittest.TestCase):
         self.assertAlmostEqual(horizon.at(0), 4)
         self.assertAlmostEqual(horizon.at(360), 4)
         self.assertAlmostEqual(horizon.at(-5), 3.5)
+
+    def test_coordinate_headers_ignore_comments_and_reject_conflicts(self):
+        header = "# 61.12345°N, 10.54321°E 0m +2m"
+        points = "0 2\n90 3\n180 3\n270 2"
+        _, coordinates = parse_horizon(f"{header}\n# 5 N, 3 E sensor\n{points}")
+        self.assertEqual(coordinates, (61.12345, 10.54321))
+        with self.assertRaises(ConflictingCoordinatesError):
+            parse_horizon(f"{header}\n# 5 N, 3 E\n{points}")
+
+    def test_flat_and_depressed_horizons_never_count_terrain_shade(self):
+        for altitude in (0, -2):
+            horizon = Horizon(FLAT.bearings, (altitude,) * 4)
+            model = SolarModel(61.115, 10.466, horizon, OSLO)
+            for selected in (date(2026, 3, 20), date(2026, 6, 21), date(2026, 12, 21)):
+                with self.subTest(altitude=altitude, selected=selected):
+                    day = model.day(selected, details=False)
+                    self.assertEqual(day["totals"]["terrain_shade"], 0)
+                    self.assertFalse(any(band[6] for band in day["bands"]))
+                    self.assertGreaterEqual(day["totals"]["direct"], day["totals"]["clear_horizon"])
 
     def test_invalid_profiles(self):
         for raw in ("45 4\n60 2", "0 2\n90 3\n180 91\n270 2", "0 1\n360 2"):
@@ -217,7 +237,7 @@ class SolarTest(unittest.TestCase):
             day["totals"]["direct"], sum(end - start for start, end in periods)
         )
         self.assertEqual(
-            day["totals"]["daylight"],
+            day["totals"]["clear_horizon"],
             day["totals"]["direct"] + day["totals"]["terrain_shade"],
         )
         tomorrow = model.day(date(2026, 6, 22))
@@ -235,7 +255,7 @@ class SolarTest(unittest.TestCase):
         model = SolarModel(61.2, 10.4, Horizon(FLAT.bearings, (80,) * 4), OSLO)
         day = model.day(date(2026, 12, 21))
         self.assertEqual(day["direct"], [])
-        self.assertEqual(day["totals"]["terrain_shade"], day["totals"]["daylight"])
+        self.assertEqual(day["totals"]["terrain_shade"], day["totals"]["clear_horizon"])
         tomorrow = model.day(date(2026, 12, 22))
         self.assertEqual(
             next_transitions(day["direct"], tomorrow["direct"], day["start"], tomorrow["end"]),

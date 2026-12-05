@@ -10,7 +10,7 @@ Krever Home Assistant **2026.11.2** eller nyere.
 
 1. Åpne **Innstillinger → Marketplace → Legg til fra lenke**. Koble til GitHub hvis Home Assistant ber om det.
 2. Legg til `https://github.com/stboee/ha-terrain-sun` og installer **Terrain Sun**.
-3. Legg til **Terrain Sun** under **Innstillinger → Enheter og tjenester**. Velg et profilnavn og last opp [horisontfilen `horizon.txt`](#horisontfilen).
+3. Legg til **Terrain Sun** under **Innstillinger → Enheter og tjenester**. Velg et profilnavn og last opp en [PeakFinder ZIP-pakke eller horisontfil](#horisontfilen).
 4. Last inn Home Assistant-fanen på nytt etter oppsettet. Rediger dashboardet, åpne **Legg til kort → Etter kort** og søk etter **Terrain Sun**.
 
 For en første gjennomgang kan du bruke [eksempelprofilen fra Øyer](examples/horizon.txt), basert på vinkelverdier fra PeakFinder. Eksempelfilen bruker plasseringen i Home Assistant.
@@ -33,7 +33,14 @@ Ved oppdatering fra versjoner med én profil blir terrengdataene lagt i **Hjemme
 
 1. Åpne [PeakFinder](https://www.peakfinder.com/) og velg utsiktspunktet der du vil beregne horisonten.
 2. Velg **Export → Horizon for Stellarium** («Horisont for Stellarium») og last ned ZIP-pakken.
-3. Pakk ut `horizon.txt` fra ZIP-filen og last opp tekstfilen i Terrain Sun.
+3. Last opp hele ZIP-pakken i Terrain Sun. For en eksisterende profil velger du **Rediger profil / importer terrengdata** og deretter profilen. Se gjennom antall horisontpunkter, topper og panoramafliser før du lagrer.
+4. Åpne **Lokal horisont**. **Vis topper** og **Vis panorama** dukker opp når profilen har de aktuelle dataene. Trykk på en toppmarkør for å vise navnet og vinklene. Panoramaet bruker kalibreringen i `landscape.ini`. Ved sammenligning vises profilene i hver sin graf når panorama er slått på.
+
+Du kan også laste opp bare `horizon.txt`, eller legge til toppnavn med én `gazetteer.*.utf8`-fil på en eksisterende profil. Bruk **Legg til profil** for et annet utsiktspunkt. Utsiktspunktets høyde over havet kan legges inn som metadata på profilen.
+
+#### Eksporter en profil
+
+Velg **Konfigurer på nytt → Eksporter horisontfil**, velg profil og trykk **Last ned horizon.txt**. Filen inneholder vinkelpunktene som brukes i beregningen, utsiktspunktets koordinater og eventuell oppgitt høyde over havet.
 
 #### Lag `horizon.txt` selv
 
@@ -69,7 +76,7 @@ I **Sol og måne i dag** sammenlignes direkte soltid med dagen før, dagen etter
 
 **Neste gang det er så lyst** sammenligner samlet direkte soltid for valgt dato med dagene etter neste solverv. Kortet viser datoen som ligger nærmest ved første tilbakekomst til omtrent samme soltid. Har valgt dato ingen direkte sol, viser kortet første kommende dato med direkte sol, innen ett år.
 
-**Årssummer** gjelder valgt kalenderår. Mulig direkte sol er beregnet for klar himmel. Andelen i terrengskygge er antall dagslystimer skjermet av terrenget delt på dagslystimene ved fri horisont. Årsgrafen markerer solverv og jevndøgn i valgt år. Nedtellingen viser neste forekomst av hver hendelse fra i dag, i lokale kalenderdager. Datoene beregnes med Astronomy Engine og vises i tidssonen til Home Assistant.
+**Årssummer** gjelder valgt kalenderår. Mulig direkte sol er beregnet for klar himmel. Andelen i terrengskygge er tiden terrenget skjuler sola, delt på tiden øvre solrand er over en fri horisont på 0°. Begge beregningene bruker samme refraksjonsmodell. Årsgrafen markerer solverv og jevndøgn i valgt år. Nedtellingen viser neste forekomst av hver hendelse fra i dag, i lokale kalenderdager. Datoene beregnes med Astronomy Engine og vises i tidssonen til Home Assistant.
 
 Kort kan også legges til med typen i tabellen. Etter en oppdatering laster du inn Home Assistant-fanen på nytt. Integrasjonen registrerer kortfilen automatisk, også når dashboardressurser styres fra YAML. En eksisterende YAML-oppføring med `/terrain_sun/terrain-sun.js` og typen `module` kan brukes videre.
 
@@ -121,7 +128,7 @@ Kortene er vist i Home Assistant med [eksempelprofilen fra Øyer](examples/horiz
 - Entitetene følger profilens utsiktspunkt og Home Assistants lokale dato, også når du velger en annen dato eller profil i et kort. Døgnvarighetene gjelder hele det lokale kalenderdøgnet.
 - Binærsensoren **Direkte sol** viser om øvre solrand er over terrengprofilen. Sensoren **Neste overgang for direkte sol** gir et tidsstempel for første overgang innen utgangen av neste lokale døgn, når en slik overgang finnes.
 - Tidsstemplene for **Neste start med direkte sol** og **Neste slutt på direkte sol** viser første kommende overgang i hver retning. De kan brukes direkte i tidsutløsere. [Tidsutløsere i Home Assistant](https://www.home-assistant.io/triggers/time/)
-- **Dagslys i terrengskygge nå** er på når det er dagslys ved fri horisont og terrenget skjermer sola. **Dagslys i terrengskygge i dag** summerer disse periodene i minutter.
+- **Dagslys i terrengskygge nå** er på når øvre solrand har passert 0° etter refraksjon og terrenget skjermer sola. **Dagslys i terrengskygge i dag** summerer disse periodene i minutter.
 - **Månen over terrenget nå** følger øvre månerand. **Neste gang månen kommer over terrenget** og **Neste gang månen går under terrenget** gir egne tidsstempler. **Månetid over terrenget i dag** summerer periodene i minutter.
 - Tidsstemplene søker fram til slutten av neste lokale døgn. En sammenhengende periode som krysser midnatt gir én periode. En overgang utenfor det beregnede tidsrommet vises som **Ukjent**.
 - Sensorer gir dagens direkte soltid og dagslengde ved fri horisont i minutter, samt solas geometriske høyde, azimut og terrenghøyden i solretningen. Nåverdiene oppdateres omtrent hvert minutt.

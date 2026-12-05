@@ -10,7 +10,7 @@ Requires Home Assistant **2026.11.2** or later.
 
 1. Open **Settings → Marketplace → Add from link**. Connect to GitHub if Home Assistant asks you to.
 2. Enter `https://github.com/stboee/ha-terrain-sun` and install **Terrain Sun**.
-3. Add **Terrain Sun** under **Settings → Devices & services**. Choose a profile name and upload the [horizon file `horizon.txt`](#horizon-file).
+3. Add **Terrain Sun** under **Settings → Devices & services**. Choose a profile name and upload a [PeakFinder ZIP export or horizon file](#horizon-file).
 4. Reload the Home Assistant tab after setup. Edit the dashboard, open **Add card**, and search for **Terrain Sun**.
 
 To try the cards, use the [example profile from Øyer, Norway](examples/horizon.txt), which uses angle data from PeakFinder. The example uses the location set in Home Assistant.
@@ -33,7 +33,14 @@ When upgrading from a version that supported one profile, Terrain Sun names the 
 
 1. Open [PeakFinder](https://www.peakfinder.com/) and select the viewpoint where you want to calculate the horizon.
 2. Choose **Export → Horizon for Stellarium** and download the ZIP package.
-3. Extract `horizon.txt` from the ZIP file and upload the text file to Terrain Sun.
+3. Upload the whole ZIP to Terrain Sun. For an existing profile, choose **Edit profile / import terrain data** and select the profile. Review the counts for horizon points, peaks and panorama tiles before saving.
+4. Open **Local horizon**. **Show peaks** and **Show panorama** appear when the profile has the corresponding data. Select a peak marker to see its name and angles. The panorama uses the calibration from `landscape.ini`. Comparison uses a separate chart for each profile when the panorama is enabled.
+
+You can also upload `horizon.txt` on its own or add labels to an existing profile with a single `gazetteer.*.utf8` file. Use **Add profile** for a different viewpoint. The viewpoint's elevation above sea level can be recorded in the profile.
+
+#### Export a profile
+
+Choose **Reconfigure → Export horizon file**, select a profile, then select **Download horizon.txt**. The file contains the angles used by the calculation, the viewpoint coordinates and any elevation entered for the profile.
 
 #### Create your own `horizon.txt`
 
@@ -69,7 +76,7 @@ Each card has a **Language** setting in its editor. **Auto** (`language: auto`) 
 
 **Next day with this much sun** compares the selected day's direct-sun duration with the dates after the next solstice. It shows the date closest to the first return to roughly the same duration. If there is zero direct sun on the selected date, it shows the first upcoming day with direct sun within a year.
 
-**Annual totals** cover the selected calendar year. Potential direct sun assumes clear skies. The terrain shade share is the number of daylight hours blocked by terrain divided by the number of daylight hours with a clear horizon. The chart marks the year's solstices and equinoxes. The countdown counts local calendar days from today to the next occurrence of each event. Astronomy Engine calculates the dates, which are displayed in the Home Assistant time zone.
+**Annual totals** cover the selected calendar year. Potential direct sun assumes clear skies. The terrain shade share is the time the terrain blocks the Sun divided by the time its upper limb is above a clear 0° horizon. Both calculations use the same refraction model. The chart marks the year's solstices and equinoxes. The countdown counts local calendar days from today to the next occurrence of each event. Astronomy Engine calculates the dates, which are displayed in the Home Assistant time zone.
 
 You can also add cards using the YAML types in the table. Reload your Home Assistant tab after updating. The integration registers the card file automatically, including when you manage dashboard resources in YAML. You can keep an existing YAML entry for `/terrain_sun/terrain-sun.js` with `type: module`.
 
