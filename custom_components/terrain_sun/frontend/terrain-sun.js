@@ -138,7 +138,8 @@ const STYLES = /* css */ `
   .cursor {stroke:#fff;stroke-width:1.8;vector-effect:non-scaling-stroke;filter:drop-shadow(1px 0 #233942)}
   .sun-line {stroke:var(--ts-sun);stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}
   .shade-line {stroke:var(--ts-nautical);stroke-width:1.7;stroke-dasharray:4 3;fill:none;vector-effect:non-scaling-stroke}
-  .panorama {opacity:.66;pointer-events:none}
+  .panorama {pointer-events:none}
+  .panorama-ground {fill:#262626}
   .panorama-credit, .peak-description {margin:4px 0 0;color:var(--ts-muted);font-size:.75rem}
   .peak {cursor:pointer;fill:var(--ts-ink);stroke:var(--card-background-color,#fff);stroke-width:1.5}
   .peak.secondary {fill:var(--ts-compare)}
@@ -1002,14 +1003,39 @@ class HorizonCard extends DatedCard {
     const peaks = this.peakMarkers(data, geometry, index)
       + (overlay ? this.peakMarkers(this.comparison, geometry, 1) : "");
     const clip = `horizon-clip-${index}`;
+    const terrainFill = `${line}V${bottom}H${left}Z`;
+    const panoramaTone = `panorama-tone-${index}`;
+    const groundClip = `panorama-ground-${index}`;
+    const imageBottom = panorama ? y(panorama.bottom) : bottom;
+    const showGround = imageBottom < bottom;
+    // Let the ground reach one SVG unit into the image to cover its antialiased edge.
+    const groundTop = Math.max(top, imageBottom - 1);
+    // PeakFinder's lower edge is close to #262626. Apply the same tone curve
+    // to the image and that ground color so the transition is continuous.
+    const tone = "0.31 0.56 0.81 0.88 0.93 0.96 0.98 0.99 1";
     const name = escape((index ? this.secondary : this.primary).name);
     return `<svg class="horizon-plot" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightLabel ? ` · ${midnightLabel}` : ""}">
-      <defs><clipPath id="${clip}"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/></clipPath></defs>
-      <g clip-path="url(#${clip})">${bands}</g>
-      <g clip-path="url(#${clip})">${this.panoramaImages(panorama, geometry)}</g>
+      <defs>
+        <clipPath id="${clip}"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/></clipPath>
+        ${panorama ? `<filter id="${panoramaTone}" filterUnits="userSpaceOnUse" x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="${tone}"/>
+            <feFuncG type="table" tableValues="${tone}"/>
+            <feFuncB type="table" tableValues="${tone}"/>
+          </feComponentTransfer>
+        </filter>` : ""}
+        ${showGround ? `<clipPath id="${groundClip}"><rect x="${left}" y="${f(groundTop)}" width="${right - left}" height="${f(bottom - groundTop)}"/></clipPath>` : ""}
+      </defs>
+      <g clip-path="url(#${clip})">
+        ${bands}
+        ${panorama ? `<g filter="url(#${panoramaTone})">
+          ${showGround ? `<path class="panorama-ground" clip-path="url(#${groundClip})" d="${terrainFill}"/>` : ""}
+          ${this.panoramaImages(panorama, geometry)}
+        </g>` : ""}
+      </g>
       ${grid.join("")}
       <g clip-path="url(#${clip})">
-        <path class="terrain-fill" d="${line}V${bottom}H${left}Z"/>
+        ${panorama ? "" : `<path class="terrain-fill" d="${terrainFill}"/>`}
         <path class="terrain-line" d="${line}"/>
         ${otherLine ? `<path class="terrain-line secondary" d="${otherLine}"/>` : ""}
         <path class="shade-line" d="${paths.shade.join("")}"/>
