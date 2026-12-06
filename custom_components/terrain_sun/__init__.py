@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 import probatio as vol
 from aiohttp import web
+from aiohttp.helpers import content_disposition_header
 from homeassistant.auth.permissions.const import CAT_CONFIG_ENTRIES
 from homeassistant.components import lovelace, websocket_api
 from homeassistant.components.frontend import add_extra_js_url, remove_extra_js_url
@@ -28,7 +29,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
 from .engine import PHASE_LIMITS, Horizon, SolarModel, next_matching_day, next_transitions
-from .profile_data import export_horizon
+from .profile_data import export_horizon, export_profile
 
 DOMAIN = "terrain_sun"
 PLATFORMS = (Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SELECT)
@@ -289,31 +290,53 @@ async def async_remove_unused_panorama(hass: HomeAssistant, panorama_id: str | N
     await panorama_store(hass, panorama_id).async_remove()
 
 
-class HorizonDownloadView(HomeAssistantView):
-    """Download the exact horizon used by a configured profile."""
+class TerrainDownloadView(HomeAssistantView):
+    """Download a profile or its active horizon file."""
 
-    url = "/api/terrain_sun/horizon/{entry_id}/{profile_id}"
-    name = "api:terrain_sun:horizon"
+    url = "/api/terrain_sun/{kind:horizon|profile}/{entry_id}/{profile_id}"
+    name = "api:terrain_sun:download"
 
     @require_admin(perm_category=CAT_CONFIG_ENTRIES, permission="add")
-    async def get(self, request, entry_id, profile_id):
+    async def get(self, request, kind, entry_id, profile_id):
         hass = request.app[KEY_HASS]
-        entry = hass.config_entries.async_get_entry(entry_id)
-        if entry is None or entry.domain != DOMAIN or profile_id not in entry.data["profiles"]:
-            raise web.HTTPNotFound()
-        profile = entry.data["profiles"][profile_id]
-        runtime = hass.data[DOMAIN]["entries"].get(entry_id)
-        if runtime is not None and profile_id in runtime.runtime_data:
-            model = runtime.runtime_data[profile_id].model
-            lat, lon, horizon = model.latitude, model.longitude, model.horizon
-        else:
+        async with profile_lock(hass):
+            entry = hass.config_entries.async_get_entry(entry_id)
+            if entry is None or entry.domain != DOMAIN:
+                raise web.HTTPNotFound()
+            profile = entry.data.get("profiles", {}).get(profile_id)
+            if profile is None:
+                raise web.HTTPNotFound()
+            runtime_entry = hass.data[DOMAIN]["entries"].get(entry_id)
+            runtime = runtime_entry.runtime_data.get(profile_id) if runtime_entry else None
             lat, lon = profile["coordinates"] or (hass.config.latitude, hass.config.longitude)
             horizon = Horizon(tuple(profile["bearings"]), tuple(profile["elevations"]))
-        return web.Response(
-            text=export_horizon(horizon, lat, lon, profile.get("viewpoint_altitude")),
-            content_type="text/plain",
-            headers={"Content-Disposition": 'attachment; filename="horizon.txt"', "Cache-Control": "no-store"},
+            if runtime and kind == "horizon":
+                lat, lon, horizon = runtime.model.latitude, runtime.model.longitude, runtime.model.horizon
+            elif runtime and not profile["coordinates"]:
+                lat, lon = runtime.model.latitude, runtime.model.longitude
+
+            panorama = None
+            if kind == "profile" and (panorama_id := profile.get("panorama_id")):
+                panorama = await panorama_store(hass, panorama_id).async_load()
+                if panorama is None:
+                    raise web.HTTPServiceUnavailable(text="The saved panorama could not be loaded")
+
+        headers = {"Cache-Control": "no-store"}
+        if kind == "horizon":
+            headers["Content-Disposition"] = 'attachment; filename="horizon.txt"'
+            return web.Response(
+                text=export_horizon(horizon, lat, lon, profile.get("viewpoint_altitude")),
+                content_type="text/plain",
+                headers=headers,
+            )
+
+        headers["Content-Disposition"] = content_disposition_header(
+            "attachment", filename=f"terrain-sun-{profile_id}.zip"
         )
+        data = await hass.async_add_executor_job(
+            export_profile, profile, horizon, lat, lon, panorama
+        )
+        return web.Response(body=data, content_type="application/zip", headers=headers)
 
 
 @websocket_api.websocket_command(
@@ -446,7 +469,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     await hass.http.async_register_static_paths(
         [StaticPathConfig(RESOURCE, str(cards), False)]
     )
-    hass.http.register_view(HorizonDownloadView)
+    hass.http.register_view(TerrainDownloadView)
     websocket_api.async_register_command(hass, _async_get_data)
     return True
 

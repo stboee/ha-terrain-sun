@@ -40,6 +40,10 @@ Du kan også laste opp bare `horizon.txt`, eller legge til toppnavn med én `gaz
 
 #### Eksporter en profil
 
+Velg **Konfigurer på nytt → Eksporter profil som ZIP**, velg profil og trykk **Last ned profilen som ZIP**. ZIP-filen inneholder `horizon.txt`, `profile.json` og eventuelle toppnavn i `gazetteer.utf8`. Profiler med panorama inkluderer PNG-flisene og `landscape.ini` med bildevinkler og kreditering.
+
+Importer ZIP-filen direkte med **Legg til profil** eller **Rediger profil / importer terrengdata**. La profilnavnet stå tomt når du legger til en profil for å bruke navnet fra ZIP-filen. Du kan endre navnet i bekreftelsen. Ved import til en eksisterende profil erstatter ZIP-filen alle terrengdata og høyden over havet. Eksporten lagrer de faktiske koordinatene, også når de opprinnelig kom fra Home Assistant.
+
 Velg **Konfigurer på nytt → Eksporter horisontfil**, velg profil og trykk **Last ned horizon.txt**. Filen inneholder vinkelpunktene som brukes i beregningen, utsiktspunktets koordinater og eventuell oppgitt høyde over havet.
 
 #### Lag `horizon.txt` selv

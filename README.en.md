@@ -40,6 +40,10 @@ You can also upload `horizon.txt` on its own or add labels to an existing profil
 
 #### Export a profile
 
+Choose **Reconfigure → Export profile as ZIP**, select a profile, then select **Download the profile as ZIP**. The archive contains `horizon.txt`, `profile.json` and any peak labels in `gazetteer.utf8`. Profiles with a panorama also include the PNG tiles and `landscape.ini` with the calibrated angles and attribution.
+
+Upload the ZIP directly with **Add profile** or **Edit profile / import terrain data**. When adding a profile, leave the name blank to use the name from the ZIP. You can change the name on the confirmation screen. When importing into an existing profile, the ZIP replaces all terrain data and the viewpoint elevation. The export records the effective coordinates even if they originally came from Home Assistant.
+
 Choose **Reconfigure → Export horizon file**, select a profile, then select **Download horizon.txt**. The file contains the angles used by the calculation, the viewpoint coordinates and any elevation entered for the profile.
 
 #### Create your own `horizon.txt`

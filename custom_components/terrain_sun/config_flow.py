@@ -64,7 +64,13 @@ class TerrainSunConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_reconfigure(self, user_input=None):
         profiles = self._get_reconfigure_entry().data["profiles"]
-        actions = ["set_default_profile", "add_profile", "choose_profile", "export_profile"]
+        actions = [
+            "set_default_profile",
+            "add_profile",
+            "choose_profile",
+            "export_profile",
+            "export_profile_zip",
+        ]
         if len(profiles) > 1:
             actions.append("remove_profile")
         return self.async_show_menu(step_id="reconfigure", menu_options=actions)
@@ -123,6 +129,12 @@ class TerrainSunConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self._async_profile_form("edit_profile", user_input, self._edit_id)
 
     async def async_step_export_profile(self, user_input=None):
+        return self._export_form("export_profile", "horizon", "download_ready", user_input)
+
+    async def async_step_export_profile_zip(self, user_input=None):
+        return self._export_form("export_profile_zip", "profile", "download_zip_ready", user_input)
+
+    def _export_form(self, step_id, kind, reason, user_input):
         entry = self._get_reconfigure_entry()
         profiles = entry.data["profiles"]
         if user_input is not None:
@@ -131,12 +143,12 @@ class TerrainSunConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="unknown_profile")
             url = async_sign_path(
                 self.hass,
-                f"/api/terrain_sun/horizon/{entry.entry_id}/{profile_id}",
+                f"/api/terrain_sun/{kind}/{entry.entry_id}/{profile_id}",
                 timedelta(minutes=5),
             )
-            return self.async_abort(reason="download_ready", description_placeholders={"url": url})
+            return self.async_abort(reason=reason, description_placeholders={"url": url})
         return self.async_show_form(
-            step_id="export_profile",
+            step_id=step_id,
             data_schema=vol.Schema({vol.Required("profile_id"): self._profile_selector(profiles)}),
         )
 
@@ -199,6 +211,17 @@ class TerrainSunConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             reload_even_if_entry_is_unchanged=False,
         )
 
+    @staticmethod
+    def _name_error(name, profiles, profile_id):
+        if not name:
+            return "empty_name"
+        if any(
+            key != profile_id and item["name"].casefold() == name.casefold()
+            for key, item in profiles.items()
+        ):
+            return "name_in_use"
+        return None
+
     async def _async_profile_form(self, step, user_input, profile_id=None):
         entry = None if step == "user" else self._get_reconfigure_entry()
         profiles = entry.data["profiles"] if entry else {}
@@ -206,7 +229,7 @@ class TerrainSunConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if profile_id is not None and previous is None:
             return self.async_abort(reason="unknown_profile")
         fields = {
-            (vol.Required("name", default=previous["name"]) if previous else vol.Required("name")):
+            (vol.Required("name", default=previous["name"]) if previous else vol.Optional("name")):
                 TextSelector(),
             (vol.Optional(_PROFILE) if previous else vol.Required(_PROFILE)): _UPLOAD,
         }
@@ -220,67 +243,91 @@ class TerrainSunConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         errors = {}
         if user_input is not None:
-            name = user_input["name"].strip()
-            if not name:
-                errors["name"] = "empty_name"
-            elif any(
-                key != profile_id and profile["name"].casefold() == name.casefold()
-                for key, profile in profiles.items()
-            ):
-                errors["name"] = "name_in_use"
+            name = user_input.get("name", "").strip()
+            name_error = self._name_error(name, profiles, profile_id)
+            if name_error and (name or not user_input.get(_PROFILE)):
+                errors["name"] = name_error
             if not errors:
                 profile = {**(previous or {}), "name": name}
                 profile.pop("viewpoint_altitude", None)
                 if "viewpoint_altitude" in user_input:
                     profile["viewpoint_altitude"] = user_input["viewpoint_altitude"]
                 upload = user_input.get(_PROFILE)
-                if upload:
-                    try:
-                        data = await self.hass.async_add_executor_job(_read_upload, self.hass, upload)
-                    except ConflictingCoordinatesError:
-                        errors[_PROFILE] = "conflicting_coordinates"
-                    except (ValueError, OSError) as err:
-                        _LOGGER.debug("Could not import terrain data: %s", err)
-                        errors[_PROFILE] = "invalid_profile"
-                    else:
-                        coords = data.get("coordinates")
-                        if "bearings" not in data and previous is None:
-                            errors[_PROFILE] = "horizon_required"
-                        elif coords and previous and _changed_observer(
-                            previous["coordinates"] or [self.hass.config.latitude, self.hass.config.longitude],
-                            coords,
-                        ):
-                            errors[_PROFILE] = "different_observer"
-                        else:
-                            if previous and coords is None:
-                                data.pop("coordinates", None)
-                            panorama = data.pop("panorama", None)
-                            omitted = data.pop("omitted", [])
-                            self._pending = (step, profile_id, previous, {**profile, **data}, panorama)
-                            self._preview = {
-                                "points": str(len(data.get("bearings", []))),
-                                "peaks": str(len(data.get("peaks", []))),
-                                "tiles": str(len(panorama["tiles"]) if panorama else 0),
-                                "omitted": str(len(omitted)),
-                            }
-                            return await self.async_step_confirm_import()
-                else:
+                if not upload:
                     return await self._async_save_profile(entry, profile_id, previous, profile)
+                try:
+                    data = await self.hass.async_add_executor_job(_read_upload, self.hass, upload)
+                except ConflictingCoordinatesError:
+                    errors[_PROFILE] = "conflicting_coordinates"
+                except (ValueError, OSError) as err:
+                    _LOGGER.debug("Could not import terrain data: %s", err)
+                    errors[_PROFILE] = "invalid_profile"
+                else:
+                    metadata = data.pop("profile_metadata", None)
+                    coords = data.get("coordinates")
+                    if metadata is None and name_error:
+                        errors["name"] = name_error
+                    elif "bearings" not in data and previous is None:
+                        errors[_PROFILE] = "horizon_required"
+                    elif coords and previous and _changed_observer(
+                        previous["coordinates"] or [self.hass.config.latitude, self.hass.config.longitude],
+                        coords,
+                    ):
+                        errors[_PROFILE] = "different_observer"
+                    else:
+                        if metadata is not None:
+                            profile = {"name": name or metadata["name"].strip()}
+                            if metadata.get("viewpoint_altitude") is not None:
+                                profile["viewpoint_altitude"] = metadata["viewpoint_altitude"]
+                        elif previous and coords is None:
+                            data.pop("coordinates", None)
+                        panorama = data.pop("panorama", None)
+                        omitted = data.pop("omitted", [])
+                        self._pending = (step, profile_id, previous, {**profile, **data}, panorama)
+                        self._preview = {
+                            "points": str(len(data.get("bearings", []))),
+                            "peaks": str(len(data.get("peaks", []))),
+                            "tiles": str(len(panorama["tiles"]) if panorama else 0),
+                        }
+                        if metadata is not None:
+                            return await self.async_step_confirm_restore()
+                        self._preview["omitted"] = str(len(omitted))
+                        return await self.async_step_confirm_import()
         return self.async_show_form(
             step_id=step, data_schema=vol.Schema(fields), errors=errors
         )
 
     async def async_step_confirm_import(self, user_input=None):
+        return await self._async_confirm_import("confirm_import", user_input)
+
+    async def async_step_confirm_restore(self, user_input=None):
+        return await self._async_confirm_import("confirm_restore", user_input)
+
+    async def _async_confirm_import(self, step_id, user_input):
+        step, profile_id, previous, profile, panorama = self._pending
+        entry = None if step == "user" else self._get_reconfigure_entry()
+        restore = step_id == "confirm_restore"
+        errors = {}
         if user_input is not None:
-            step, profile_id, previous, profile, panorama = self._pending
-            entry = None if step == "user" else self._get_reconfigure_entry()
-            if user_input["confirm"]:
+            if not user_input["confirm"]:
+                return await self._async_profile_form(step, None, profile_id)
+            if restore:
+                name = user_input["name"].strip()
+                profiles = entry.data["profiles"] if entry else {}
+                if name_error := self._name_error(name, profiles, profile_id):
+                    errors["name"] = name_error
+                else:
+                    profile = {**profile, "name": name}
+            if not errors:
                 return await self._async_save_profile(entry, profile_id, previous, profile, panorama)
-            return await self._async_profile_form(step, None, profile_id)
+        fields = {vol.Required("confirm", default=False): BooleanSelector()}
+        if restore:
+            fields = {vol.Required("name", default=profile["name"]): TextSelector(), **fields}
         return self.async_show_form(
-            step_id="confirm_import",
+            step_id=step_id,
             description_placeholders=self._preview,
-            data_schema=vol.Schema({vol.Required("confirm", default=False): BooleanSelector()}),
+            data_schema=vol.Schema(fields),
+            errors=errors,
         )
 
     async def _async_save_profile(self, entry, profile_id, previous, profile, panorama=None):

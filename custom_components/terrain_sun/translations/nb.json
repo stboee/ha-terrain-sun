@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Importer horisonten",
-        "description": "Velg en PeakFinder ZIP-pakke eller en horizon.txt. Koordinatene angir utsiktspunktet. Hvis en ny profil mangler koordinater, brukes plasseringen fra Home Assistant.",
+        "description": "Velg en Terrain Sun ZIP, en PeakFinder ZIP eller horizon.txt. La profilnavnet stå tomt for å bruke navnet fra Terrain Sun-eksporten. Hvis en ny profil mangler koordinater, brukes plasseringen fra Home Assistant.",
         "data": {
           "name": "Profilnavn",
           "profile": "Terrengdata",
@@ -17,7 +17,8 @@
           "add_profile": "Legg til profil",
           "choose_profile": "Rediger profil / importer terrengdata",
           "remove_profile": "Fjern profil",
-          "export_profile": "Eksporter horisontfil"
+          "export_profile": "Eksporter horisontfil",
+          "export_profile_zip": "Eksporter profil som ZIP"
         }
       },
       "set_default_profile": {
@@ -29,7 +30,7 @@
       },
       "add_profile": {
         "title": "Legg til profil",
-        "description": "Velg en PeakFinder ZIP-pakke eller en horizon.txt. Koordinatene angir utsiktspunktet. Hvis en ny profil mangler koordinater, brukes plasseringen fra Home Assistant.",
+        "description": "Velg en Terrain Sun ZIP, en PeakFinder ZIP eller horizon.txt. La profilnavnet stå tomt for å bruke navnet fra Terrain Sun-eksporten. Hvis en ny profil mangler koordinater, brukes plasseringen fra Home Assistant.",
         "data": {
           "name": "Profilnavn",
           "profile": "Terrengdata",
@@ -44,7 +45,7 @@
       },
       "edit_profile": {
         "title": "Rediger profil",
-        "description": "Importer en PeakFinder ZIP-pakke, horizon.txt eller en gazetteer-fil med toppnavn. La filfeltet stå tomt for å bare oppdatere profilens navn eller høyde over havet.",
+        "description": "Importer en Terrain Sun ZIP, en PeakFinder ZIP, horizon.txt eller en gazetteer-fil med toppnavn. La filfeltet stå tomt for å bare oppdatere profilens navn eller høyde over havet.",
         "data": {
           "name": "Profilnavn",
           "profile": "Terrengdata",
@@ -72,6 +73,21 @@
         "data": {
           "confirm": "Lagre de viste terrengdataene"
         }
+      },
+      "export_profile_zip": {
+        "title": "Eksporter profil som ZIP",
+        "description": "Velg profilen du vil laste ned med horisont, topper, panorama og metadata.",
+        "data": {
+          "profile_id": "Terrengprofil"
+        }
+      },
+      "confirm_restore": {
+        "title": "Bekreft import av profil",
+        "description": "Horisontpunkter **{points}** · topper **{peaks}** · panoramafliser **{tiles}**. Ved oppdatering av en profil erstatter ZIP-filen alle terrengdata og høyden over havet.",
+        "data": {
+          "name": "Profilnavn",
+          "confirm": "Lagre profilen fra ZIP-filen"
+        }
       }
     },
     "error": {
@@ -90,7 +106,8 @@
       "download_ready": "[Last ned horizon.txt]({url}). Lenken er gyldig i fem minutter.",
       "profile_changed": "Profilen ble endret mens importen var åpen. Åpne profilen på nytt.",
       "name_in_use": "En annen profil bruker dette navnet.",
-      "storage_error": "Panoramaet kunne ikke lagres. Prøv å importere på nytt."
+      "storage_error": "Panoramaet kunne ikke lagres. Prøv å importere på nytt.",
+      "download_zip_ready": "[Last ned profilen som ZIP]({url}). Lenken er gyldig i fem minutter."
     }
   },
   "entity": {

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Import your horizon",
-        "description": "Choose a PeakFinder ZIP export or horizon.txt. The coordinates define the viewpoint. If a new profile has no coordinates, the Home Assistant location is used.",
+        "description": "Choose a Terrain Sun ZIP, a PeakFinder ZIP or horizon.txt. Leave the profile name blank to use the name from the Terrain Sun export. If a new profile has no coordinates, the Home Assistant location is used.",
         "data": {
           "name": "Profile name",
           "profile": "Terrain data",
@@ -17,7 +17,8 @@
           "add_profile": "Add a profile",
           "choose_profile": "Edit profile / import terrain data",
           "remove_profile": "Remove a profile",
-          "export_profile": "Export horizon file"
+          "export_profile": "Export horizon file",
+          "export_profile_zip": "Export profile as ZIP"
         }
       },
       "set_default_profile": {
@@ -29,7 +30,7 @@
       },
       "add_profile": {
         "title": "Add a profile",
-        "description": "Choose a PeakFinder ZIP export or horizon.txt. The coordinates define the viewpoint. If a new profile has no coordinates, the Home Assistant location is used.",
+        "description": "Choose a Terrain Sun ZIP, a PeakFinder ZIP or horizon.txt. Leave the profile name blank to use the name from the Terrain Sun export. If a new profile has no coordinates, the Home Assistant location is used.",
         "data": {
           "name": "Profile name",
           "profile": "Terrain data",
@@ -44,7 +45,7 @@
       },
       "edit_profile": {
         "title": "Edit a profile",
-        "description": "Import a PeakFinder ZIP export, horizon.txt or a gazetteer file with peak labels. Leave the upload blank to edit only the profile name or elevation.",
+        "description": "Import a Terrain Sun ZIP, a PeakFinder ZIP, horizon.txt or a gazetteer with peak labels. Leave the upload blank to edit only the profile name or elevation.",
         "data": {
           "name": "Profile name",
           "profile": "Terrain data",
@@ -72,6 +73,21 @@
         "data": {
           "confirm": "Save the terrain data shown above"
         }
+      },
+      "export_profile_zip": {
+        "title": "Export profile as ZIP",
+        "description": "Choose the profile to download with its horizon, peaks, panorama and metadata.",
+        "data": {
+          "profile_id": "Terrain profile"
+        }
+      },
+      "confirm_restore": {
+        "title": "Confirm profile restore",
+        "description": "Horizon points **{points}** · peaks **{peaks}** · panorama tiles **{tiles}**. When updating a profile, the ZIP replaces all terrain data and the viewpoint elevation.",
+        "data": {
+          "name": "Profile name",
+          "confirm": "Save the profile from the ZIP"
+        }
       }
     },
     "error": {
@@ -90,7 +106,8 @@
       "download_ready": "[Download horizon.txt]({url}). The link is valid for five minutes.",
       "profile_changed": "The profile changed while the import was open. Reopen the profile.",
       "name_in_use": "Another profile uses this name.",
-      "storage_error": "The panorama could not be saved. Try importing it again."
+      "storage_error": "The panorama could not be saved. Try importing it again.",
+      "download_zip_ready": "[Download the profile as ZIP]({url}). The link is valid for five minutes."
     }
   },
   "entity": {
