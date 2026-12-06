@@ -145,7 +145,7 @@ const STYLES = /* css */ `
   .panorama-ground {fill:#262626}
   .panorama-credit, .peak-description {margin:4px 0 0;color:var(--ts-muted);font-size:.75rem}
   .peak {cursor:pointer;fill:var(--ts-ink);stroke:var(--card-background-color,#fff);stroke-width:1.5}
-  .peak.secondary {fill:var(--ts-compare)}
+  .horizon-plot.single-profile .peak, .peak.secondary {fill:var(--ts-compare)}
   .peak:hover, .peak:focus-visible {stroke:var(--ts-sun);stroke-width:2.5}
   .terrain-fill {fill:var(--ts-civil);opacity:.24}
   .terrain-line {stroke:var(--ts-nautical);stroke-width:1.6;fill:none;vector-effect:non-scaling-stroke}
@@ -1024,7 +1024,7 @@ class HorizonCard extends DatedCard {
     const contourTones = darkPanorama ? "0.28 0.54 0.75 0.88 0.94" : "0.97 0.72 0.54 0.43 0.36";
     const panoramaClass = darkPanorama ? " has-panorama dark-panorama" : panorama ? " has-panorama" : "";
     const name = escape((index ? this.secondary : this.primary).name);
-    return `<svg class="horizon-plot${panoramaClass}" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightLabel ? ` · ${midnightLabel}` : ""}">
+    return `<svg class="horizon-plot${this.comparison ? "" : " single-profile"}${panoramaClass}" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightLabel ? ` · ${midnightLabel}` : ""}">
       <defs>
         <clipPath id="${clip}"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/></clipPath>
         ${panorama ? `<filter id="${panoramaTone}" filterUnits="userSpaceOnUse" x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" color-interpolation-filters="sRGB">
