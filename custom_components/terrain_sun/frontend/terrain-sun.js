@@ -140,6 +140,8 @@ const STYLES = /* css */ `
   .shade-line {stroke:var(--ts-nautical);stroke-width:1.7;stroke-dasharray:4 3;fill:none;vector-effect:non-scaling-stroke}
   .panorama {pointer-events:none}
   .horizon-plot.has-panorama .sun-line {filter:drop-shadow(0 0 1px #40321e)}
+  .horizon-plot.dark-panorama .terrain-line, .horizon-plot.dark-panorama .shade-line {stroke:#9dc3d4}
+  .horizon-plot.dark-panorama .moon-line, .horizon-plot.dark-panorama .moon-midnight-ring {stroke:#c5a9ed}
   .panorama-ground {fill:#262626}
   .panorama-credit, .peak-description {margin:4px 0 0;color:var(--ts-muted);font-size:.75rem}
   .peak {cursor:pointer;fill:var(--ts-ink);stroke:var(--card-background-color,#fff);stroke-width:1.5}
@@ -280,9 +282,10 @@ class SolarCard extends HTMLElement {
     const selector = this.catalogue?.selector;
     const profilesChanged = selector && this._hass?.states?.[selector] !== hass.states?.[selector];
     const previousLanguage = this.lang;
+    const themeChanged = this._hass?.themes?.darkMode !== hass.themes?.darkMode;
     this._hass = hass;
     if (this.isConnected && (changed || profilesChanged || (!this.data && !this.pending && !this.error))) this.refresh();
-    else if (previousLanguage !== this.lang) this.draw();
+    else if (previousLanguage !== this.lang || themeChanged) this.draw();
   }
 
   get lang() {
@@ -1016,10 +1019,12 @@ class HorizonCard extends DatedCard {
     // Let the ground reach one SVG unit into the image to cover its antialiased edge.
     const groundTop = Math.max(top, imageBottom - 1);
     // PeakFinder draws light contours over an almost uniform #262626 base.
-    // Expand the 38–58 luminance range and map the contours to darker grays.
-    const contourTones = "0.90 0.70 0.54 0.43 0.36";
+    // Expand the 38–58 luminance range before mapping it to the theme palette.
+    const darkPanorama = panorama && this._hass?.themes?.darkMode;
+    const contourTones = darkPanorama ? "0.28 0.54 0.75 0.88 0.94" : "0.97 0.72 0.54 0.43 0.36";
+    const panoramaClass = darkPanorama ? " has-panorama dark-panorama" : panorama ? " has-panorama" : "";
     const name = escape((index ? this.secondary : this.primary).name);
-    return `<svg class="horizon-plot${panorama ? " has-panorama" : ""}" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightLabel ? ` · ${midnightLabel}` : ""}">
+    return `<svg class="horizon-plot${panoramaClass}" viewBox="0 0 620 ${bottom + 32}" role="img" aria-label="${name} · ${this.l.profile} · ${this.l.sunPath}${lunarLine ? ` · ${this.l.moonPath}` : ""}${moonMarker ? ` · ${this.l.moon}` : ""}${midnightLabel ? ` · ${midnightLabel}` : ""}">
       <defs>
         <clipPath id="${clip}"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/></clipPath>
         ${panorama ? `<filter id="${panoramaTone}" filterUnits="userSpaceOnUse" x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" color-interpolation-filters="sRGB">
@@ -1034,6 +1039,8 @@ class HorizonCard extends DatedCard {
             <feFuncG type="table" tableValues="${contourTones}"/>
             <feFuncB type="table" tableValues="${contourTones}"/>
           </feComponentTransfer>
+          ${darkPanorama ? `<feMorphology operator="dilate" radius="1"/>
+            <feComposite in2="SourceAlpha" operator="in"/>` : ""}
         </filter>` : ""}
         ${showGround ? `<clipPath id="${groundClip}"><rect x="${left}" y="${f(groundTop)}" width="${right - left}" height="${f(bottom - groundTop)}"/></clipPath>` : ""}
         ${tintPanorama ? `<clipPath id="${skyClip}"><path d="${line}V${top}H${left}Z"/></clipPath>
