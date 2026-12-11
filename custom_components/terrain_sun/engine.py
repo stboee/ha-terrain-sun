@@ -8,18 +8,23 @@ from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from functools import lru_cache
 from itertools import pairwise
 from zoneinfo import ZoneInfo
 
 from astronomy import (
     KM_PER_AU,
+    ApsisKind,
     Body,
     Equator,
+    GeoMoon,
     Illumination,
     MoonPhase,
+    NextLunarApsis,
     NextMoonQuarter,
     Observer,
     Refraction,
+    SearchLunarApsis,
     SearchMoonQuarter,
     Seasons,
     Time,
@@ -28,6 +33,7 @@ from astronomy import Horizon as equatorial_to_horizontal
 
 SUN_RADIUS = 0.26667
 MOON_RADIUS_KM = 1737.4
+MOON_REFERENCE_DISTANCE_KM = 384_400
 MOON_EVENT_KINDS = {0: "new_moon", 2: "full_moon"}
 SUNRISE = -0.833
 PHASE_LIMITS = (-18.0, -12.0, -6.0, SUNRISE)
@@ -174,6 +180,86 @@ def _astronomy_time(instant: datetime) -> Time:
     )
 
 
+def _moon_metrics(at: Time) -> dict:
+    """Measure lunar size and relative brightness from Earth's centre."""
+    distance = GeoMoon(at).Length() * KM_PER_AU
+    radius = math.asin(MOON_RADIUS_KM / distance)
+    reference_radius = math.asin(MOON_RADIUS_KM / MOON_REFERENCE_DISTANCE_KM)
+    return {
+        "time": at.Utc().replace(tzinfo=UTC).timestamp(),
+        "distance_km": distance,
+        "diameter_arcmin": math.degrees(2 * radius) * 60,
+        "diameter_delta": radius / reference_radius - 1,
+        "brightness_delta": (MOON_REFERENCE_DISTANCE_KM / distance) ** 2 - 1,
+    }
+
+
+def _full_moon(at: Time) -> dict:
+    """Apply the closest tenth of the range between the two surrounding apsides."""
+    before = SearchLunarApsis(at.AddDays(-30))
+    after = NextLunarApsis(before)
+    while after.time.ut <= at.ut:
+        before, after = after, NextLunarApsis(after)
+    perigee, apogee = (before, after) if before.kind == ApsisKind.Pericenter else (after, before)
+    limit = perigee.dist_km + 0.1 * (apogee.dist_km - perigee.dist_km)
+    metrics = _moon_metrics(at)
+    return {
+        **metrics,
+        "supermoon": metrics["distance_km"] <= limit,
+        "perigee_time": perigee.time.Utc().replace(tzinfo=UTC).timestamp(),
+    }
+
+
+@lru_cache(maxsize=64)
+def _moon_events(start: int, end: int) -> dict:
+    """Find the selected day's phase event and the following full and new moons."""
+    quarter = SearchMoonQuarter(_astronomy_time(datetime.fromtimestamp(start - 1, UTC)))
+    event = None
+    upcoming = {}
+    next_full_moon = None
+    while True:
+        if kind := MOON_EVENT_KINDS.get(quarter.quarter):
+            stamp = quarter.time.Utc().replace(tzinfo=UTC).timestamp()
+            if stamp >= end:
+                if kind not in upcoming:
+                    upcoming[kind] = stamp
+                    if kind == "full_moon":
+                        next_full_moon = _full_moon(quarter.time)
+                if len(upcoming) == len(MOON_EVENT_KINDS):
+                    return {"event": event, "upcoming": upcoming, "next_full_moon": next_full_moon}
+            elif stamp >= start:
+                event = {"kind": kind, "time": stamp}
+                if kind == "full_moon":
+                    event.update(_full_moon(quarter.time))
+        quarter = NextMoonQuarter(quarter)
+
+
+def moon_observation_periods(
+    start: float,
+    end: float,
+    solar_days: tuple[dict, dict],
+    lunar_periods: list[tuple[int, int]],
+) -> list[tuple[float, float]]:
+    """Keep times above the local terrain during the night between two noons."""
+    outside_daylight = [
+        (first, last)
+        for day in solar_days
+        for first, last, phase, *_ in day["bands"]
+        if phase != "daylight" and first < end and last > start
+    ]
+    periods = []
+    for moon_start, moon_end in lunar_periods:
+        for sun_start, sun_end in outside_daylight:
+            first = max(start, moon_start, sun_start)
+            last = min(end, moon_end, sun_end)
+            if first < last:
+                if periods and periods[-1][1] == first:
+                    periods[-1] = (periods[-1][0], last)
+                else:
+                    periods.append((first, last))
+    return periods
+
+
 def _crossing(left: int, right: int, is_above: Callable[[int], bool], above: bool) -> int:
     """Locate a bracketed threshold crossing to one second."""
     while right - left > 1:
@@ -273,22 +359,14 @@ class SolarModel:
         }
 
     @staticmethod
+    def moon_metrics(instant: datetime) -> dict:
+        """Return the size and distance metrics for the requested instant."""
+        return _moon_metrics(_astronomy_time(instant))
+
+    @staticmethod
     def moon_events(day: dict) -> dict:
-        """Find any new or full moon on the selected day and the next of each kind."""
-        start, end = day["start"], day["end"]
-        quarter = SearchMoonQuarter(_astronomy_time(datetime.fromtimestamp(start - 1, UTC)))
-        event = None
-        upcoming = {}
-        while True:
-            if kind := MOON_EVENT_KINDS.get(quarter.quarter):
-                stamp = quarter.time.Utc().replace(tzinfo=UTC).timestamp()
-                if stamp >= end:
-                    upcoming.setdefault(kind, stamp)
-                    if len(upcoming) == len(MOON_EVENT_KINDS):
-                        return {"event": event, "upcoming": upcoming}
-                elif stamp >= start:
-                    event = {"kind": kind, "time": stamp}
-            quarter = NextMoonQuarter(quarter)
+        """Return read-only phase events shared by profiles in the same time zone."""
+        return _moon_events(day["start"], day["end"])
 
     def moon_day(self, day: dict) -> dict:
         """Calculate the local day's lunar phase, terrain visibility and phase events."""
@@ -315,7 +393,12 @@ class SolarModel:
             periods.append((period_start, end))
 
         noon = datetime.combine(date.fromisoformat(day["date"]), time(12), self.zone)
-        return {"noon": self.moon_phase(noon), "periods": periods, **self.moon_events(day)}
+        return {
+            "noon": self.moon_phase(noon),
+            "metrics": self.moon_metrics(noon),
+            "periods": periods,
+            **self.moon_events(day),
+        }
 
     def moon_path(self, start: int, end: int, *boundaries: int) -> list[list]:
         """Sample the Moon every five minutes and at any exact day boundaries."""

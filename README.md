@@ -78,6 +78,10 @@ Med **Sammenlign med** bruker begge profiler samme dato eller år. **Sol og mån
 
 I **Sol og måne i dag** sammenlignes direkte soltid med dagen før, dagen etter og datoene nøyaktig sju dager før og etter valgt dato. **Måneforhold** viser alltid dato og lokalt klokkeslett for neste fullmåne og nymåne etter valgt kalenderdag. For andre datoer enn i dag vises også månefasen og belyst andel ved lokal kl. 12, måneperioder over terrenget og klokkeslettet hvis fullmåne eller nymåne inntreffer på datoen. I profilsammenligning vises måneperiodene for begge profiler.
 
+**Måneforhold** viser også avstand fra jordas sentrum til månens sentrum, tilsynelatende diameter og relativ lysstyrke for alle datoer. Dagens verdier beregnes for nå, andre datoer for lokal kl. 12. Diameter og lysstyrke sammenlignes med en referanseavstand på 384 400 km. Lysstyrken beskriver effekten av avstanden ved samme månefase.
+
+En fullmåne får merket **Supermåne** når avstanden ligger i den nærmeste tidelen av spennet mellom perigeum og apogeum rundt fullmånen. Fullmåneraden viser da verdiene fra fullmåneøyeblikket og tidspunktet månen er nærmest jorda. **Lokal horisont** viser når månen er over terrenget utenom dagslys, fra kl. 12 på valgt dato til kl. 12 neste dag, kvelden før og kvelden på supermånedatoen. [Definisjon hos Timeanddate](https://www.timeanddate.com/astronomy/moon/super-full-moon.html)
+
 **Neste gang det er så lyst** sammenligner samlet direkte soltid for valgt dato med dagene etter neste solverv. Kortet viser datoen som ligger nærmest ved første tilbakekomst til omtrent samme soltid. Har valgt dato ingen direkte sol, viser kortet første kommende dato med direkte sol, innen ett år.
 
 **Årssummer** gjelder valgt kalenderår. Mulig direkte sol er beregnet for klar himmel. Andelen i terrengskygge er tiden terrenget skjuler sola, delt på tiden øvre solrand er over en fri horisont på 0°. Begge beregningene bruker samme refraksjonsmodell. Årsgrafen markerer solverv og jevndøgn i valgt år. Nedtellingen viser neste forekomst av hver hendelse fra i dag, i lokale kalenderdager. Datoene beregnes med Astronomy Engine og vises i tidssonen til Home Assistant.

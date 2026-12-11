@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import OrderedDict
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from unicodedata import combining, normalize
 from zoneinfo import ZoneInfo
@@ -28,7 +28,14 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
-from .engine import PHASE_LIMITS, Horizon, SolarModel, next_matching_day, next_transitions
+from .engine import (
+    PHASE_LIMITS,
+    Horizon,
+    SolarModel,
+    moon_observation_periods,
+    next_matching_day,
+    next_transitions,
+)
 from .profile_data import export_horizon, export_profile
 
 DOMAIN = "terrain_sun"
@@ -110,6 +117,37 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
             return details
         live = await self.hass.async_add_executor_job(self.model.moon_current, now)
         return {**details, "current": live}
+
+    async def async_supermoon_night(self, day: dict, events: dict | None) -> dict | None:
+        """Find local observing periods the evening before and on a supermoon date."""
+        if events is None:
+            events = await self.hass.async_add_executor_job(self.model.moon_events, day)
+        full_moon = events["event"]
+        if not full_moon or full_moon["kind"] != "full_moon":
+            full_moon = events["next_full_moon"]
+        if not full_moon["supermoon"]:
+            return None
+
+        selected = date.fromisoformat(day["date"])
+        next_date = selected + timedelta(days=1)
+        zone = self.model.zone
+        event_date = datetime.fromtimestamp(full_moon["time"], zone).date()
+        if event_date not in (selected, next_date):
+            return None
+
+        following_day = await self._async_day(next_date)
+        first, second = await asyncio.gather(
+            self.async_moon_details(day, None),
+            self.async_moon_details(following_day, None),
+        )
+        start = datetime.combine(selected, time(12), zone).timestamp()
+        end = datetime.combine(next_date, time(12), zone).timestamp()
+        return {
+            "time": full_moon["time"],
+            "periods": moon_observation_periods(
+                start, end, (day, following_day), first["periods"] + second["periods"]
+            ),
+        }
 
     def _calculate_year(self, year: int) -> dict:
         current = date(year, 1, 1)
@@ -411,9 +449,11 @@ async def _async_get_data(hass, connection, message):
                 if day == today:
                     result = await runtime.async_current(now)
                     if message.get("moon_details"):
-                        result["moon_details"] = await hass.async_add_executor_job(
-                            runtime.model.moon_events, result["day"]
+                        events, metrics = await asyncio.gather(
+                            hass.async_add_executor_job(runtime.model.moon_events, result["day"]),
+                            hass.async_add_executor_job(runtime.model.moon_metrics, now),
                         )
+                        result["moon_details"] = {**events, "metrics": metrics}
                 else:
                     result, _ = await runtime.async_daily(day)
                     if message.get("moon_details"):
@@ -446,6 +486,11 @@ async def _async_get_data(hass, connection, message):
                     result["moon"] = await hass.async_add_executor_job(
                         runtime.model.moon_position, now
                     )
+                supermoon_night = await runtime.async_supermoon_night(
+                    result["day"], result.get("moon_details")
+                )
+                if supermoon_night is not None:
+                    result["supermoon_night"] = supermoon_night
                 if message.get("moon_path"):
                     result["moon_path"] = await runtime.async_moon_path(
                         result["day"], round_window=message.get("moon_round", False)

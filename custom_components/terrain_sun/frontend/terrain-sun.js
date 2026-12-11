@@ -20,6 +20,9 @@ const WORDS = {
     waxing: "Tiltakende", waning: "Avtakende", moonMovement: "Månens bevegelse", rising: "Stiger", setting: "Synker",
     moonPeriods: "Måneperioder over terrenget", noMoonPeriods: "Ingen", new_moon: "Nymåne", full_moon: "Fullmåne",
     nextNewMoon: "Neste nymåne", nextFullMoon: "Neste fullmåne",
+    moonSampleTime: "Beregnet kl.", moonDistance: "Måneavstand", moonDiameter: "Tilsynelatende diameter",
+    moonBrightness: "Relativ lysstyrke ved samme fase", moonReference: "Sammenlignet med 384 400 km",
+    supermoon: "Supermåne", lunarPerigee: "Nærmest jorda", supermoonNight: "Over terrenget fra kveld til morgen",
     sunCenter: "solsentrum", invalidHeight: "Velg Kompakt, Normal eller Høy.",
     invalidLimits: "Gradgrensene må være mellom −90° og 90°, med nedre grense under øvre grense.",
     direct: "Direkte sol", terrain_shade: "Dagslys i terrengskygge", daylight: "Dagslengde ved fri horisont",
@@ -58,6 +61,9 @@ const WORDS = {
     waxing: "Waxing", waning: "Waning", moonMovement: "Moon movement", rising: "Rising", setting: "Setting",
     moonPeriods: "Moon periods above terrain", noMoonPeriods: "None", new_moon: "New moon", full_moon: "Full moon",
     nextNewMoon: "Next new moon", nextFullMoon: "Next full moon",
+    moonSampleTime: "Calculated at", moonDistance: "Moon distance", moonDiameter: "Apparent diameter",
+    moonBrightness: "Relative brightness at the same phase", moonReference: "Compared with 384,400 km",
+    supermoon: "Supermoon", lunarPerigee: "Closest approach", supermoonNight: "Above terrain from evening to morning",
     sunCenter: "solar centre", invalidHeight: "Choose Compact, Normal, or Tall.",
     invalidLimits: "Elevation limits must be between −90° and 90°, with the lower limit below the upper limit.",
     direct: "Direct sun", terrain_shade: "Daylight in terrain shade", daylight: "Daylight duration with a clear horizon",
@@ -143,6 +149,7 @@ const STYLES = /* css */ `
   .horizon-plot.dark-panorama .terrain-line, .horizon-plot.dark-panorama .shade-line {stroke:#9dc3d4}
   .horizon-plot.dark-panorama .moon-line, .horizon-plot.dark-panorama .moon-midnight-ring {stroke:#c5a9ed}
   .panorama-ground {fill:#262626}
+  .moon-event-values {display:block;color:var(--ts-muted);font-size:.86em;margin-top:3px}
   .panorama-credit, .peak-description {margin:4px 0 0;color:var(--ts-muted);font-size:.75rem}
   .peak {cursor:pointer;fill:var(--ts-ink);stroke:var(--card-background-color,#fff);stroke-width:1.5}
   .horizon-plot.single-profile .peak, .peak.secondary {fill:var(--ts-compare)}
@@ -484,6 +491,10 @@ class DatedCard extends SolarCard {
     return [`${year - 5}-01-01`, `${year + 5}-12-31`];
   }
 
+  formatMoonDateTime(stamp, zone) {
+    return `${this.formatDate(localDate(stamp * 1000, zone), true)} · ${this.formatClock(stamp, zone)}`;
+  }
+
   formatMoonPhase({ illuminated, waxing }) {
     const percent = new Intl.NumberFormat(this.locale, { style: "percent", maximumFractionDigits: 1 }).format(illuminated);
     return `${waxing ? this.l.waxing : this.l.waning} · ${percent} ${this.l.illuminated}`;
@@ -567,16 +578,50 @@ class TodayCard extends DatedCard {
     return [...phases, [this.l.golden, this.formatPeriods(day.golden, day, zone)]];
   }
 
+  formatMoonMetrics(metrics) {
+    const distance = new Intl.NumberFormat(this.locale, { maximumFractionDigits: 0 });
+    const diameter = new Intl.NumberFormat(this.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const relative = new Intl.NumberFormat(this.locale, {
+      style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero",
+    });
+    return {
+      distance: `${distance.format(metrics.distance_km)} km`,
+      diameter: `${diameter.format(metrics.diameter_arcmin)}′ (${relative.format(metrics.diameter_delta)})`,
+      brightness: relative.format(metrics.brightness_delta),
+    };
+  }
+
+  formatFullMoon(fullMoon, dateTime, zone) {
+    if (!fullMoon?.supermoon) return dateTime;
+    const { distance, diameter, brightness } = this.formatMoonMetrics(fullMoon);
+    const perigee = this.formatMoonDateTime(fullMoon.perigee_time, zone);
+    return `${dateTime} · ${this.l.supermoon}
+      <span class="moon-event-values" title="${this.l.moonReference}">${distance} · ${diameter}</span>
+      <span class="moon-event-values" title="${this.l.moonReference}">${this.l.moonBrightness} · ${brightness}</span>
+      <span class="moon-event-values">${this.l.lunarPerigee} · ${perigee}</span>`;
+  }
+
   renderMoonDetails() {
     const { day, today, zone, moon_details } = this.data;
     if (!moon_details?.upcoming) return "";
-    const { event, noon, upcoming } = moon_details;
-    const dateAndTime = stamp => `${this.formatDate(localDate(stamp * 1000, zone), true)} · ${this.formatClock(stamp, zone)}`;
+    const { event, metrics, next_full_moon, noon, upcoming } = moon_details;
     const rows = [];
+    if (metrics) {
+      const { distance, diameter, brightness } = this.formatMoonMetrics(metrics);
+      rows.push(
+        row(this.l.moonSampleTime, this.formatClock(metrics.time, zone)),
+        row(this.l.moonDistance, distance),
+        row(this.l.moonDiameter, `<span title="${this.l.moonReference}">${diameter}</span>`),
+        row(this.l.moonBrightness, `<span title="${this.l.moonReference}">${brightness}</span>`),
+      );
+    }
     let comparisonPeriods = "";
+    if (event && (day.date !== today || event.supermoon)) {
+      const time = this.formatClock(event.time, zone);
+      rows.push(row(this.l[event.kind], this.formatFullMoon(event, time, zone)));
+    }
     if (day.date !== today) {
       rows.push(row(this.l.moonPhaseAtNoon, this.formatMoonPhase(noon)));
-      if (event) rows.push(row(this.l[event.kind], this.formatClock(event.time, zone)));
       const periods = this.formatMoonPeriods(this.data);
       if (this.comparison?.moon_details?.periods) {
         comparisonPeriods = this.comparisonTable([
@@ -584,8 +629,14 @@ class TodayCard extends DatedCard {
         ], this.l.moonPeriods);
       } else rows.push(row(this.l.moonPeriods, periods));
     }
-    rows.push(row(this.l.nextFullMoon, dateAndTime(upcoming.full_moon)), row(this.l.nextNewMoon, dateAndTime(upcoming.new_moon)));
-    return `<section><h3 class="profile-heading">${this.l.moonDetails}</h3><dl>${rows.join("")}</dl>${comparisonPeriods}</section>`;
+    const nextFull = this.formatMoonDateTime(upcoming.full_moon, zone);
+    rows.push(
+      row(this.l.nextFullMoon, this.formatFullMoon(next_full_moon, nextFull, zone)),
+      row(this.l.nextNewMoon, this.formatMoonDateTime(upcoming.new_moon, zone)),
+    );
+    return `<section><h3 class="profile-heading">${this.l.moonDetails}</h3>
+      ${metrics ? `<p class="profile-label">${this.l.moonReference}</p>` : ""}
+      <dl>${rows.join("")}</dl>${comparisonPeriods}</section>`;
   }
 
   renderData() {
@@ -1106,6 +1157,20 @@ class HorizonCard extends DatedCard {
     </dl></section>`;
   }
 
+  renderSupermoonNight() {
+    const { supermoon_night, zone } = this.data;
+    if (!supermoon_night) return "";
+    const format = night => night?.periods.length
+      ? night.periods.map(([start, end]) => `${this.formatClock(start, zone)}–${this.formatClock(end, zone)}`).join(" · ")
+      : this.l.noMoonPeriods;
+    const values = this.comparison
+      ? this.comparisonTable([[
+        this.l.supermoonNight, format(supermoon_night), format(this.comparison.supermoon_night),
+      ]], this.l.supermoonNight)
+      : `<dl>${row(this.l.supermoonNight, format(supermoon_night))}</dl>`;
+    return `<section><h3 class="profile-heading">${this.l.supermoon} · ${this.formatMoonDateTime(supermoon_night.time, zone)}</h3>${values}</section>`;
+  }
+
   renderData() {
     const { day, today, phase_limits } = this.data;
     const other = this.comparison;
@@ -1154,7 +1219,8 @@ class HorizonCard extends DatedCard {
       ${credits.size ? `<p class="panorama-credit">${[...credits].join(" · ")}</p>` : ""}
       ${panoramaFailed ? `<p class="panorama-credit" role="status">${this.l.panoramaFailed}</p>` : ""}
       ${this.renderConditions()}
-      ${this.renderMoonDetails()}`;
+      ${this.renderMoonDetails()}
+      ${this.renderSupermoonNight()}`;
   }
 }
 

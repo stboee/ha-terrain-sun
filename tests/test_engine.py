@@ -8,6 +8,7 @@ from custom_components.terrain_sun.engine import (
     ConflictingCoordinatesError,
     Horizon,
     SolarModel,
+    moon_observation_periods,
     next_matching_day,
     next_transitions,
     parse_horizon,
@@ -223,6 +224,45 @@ class SolarTest(unittest.TestCase):
         self.assertEqual(on_new["event"]["kind"], "new_moon")
         self.assertGreaterEqual(on_new["upcoming"]["new_moon"], new_day["end"])
         self.assertEqual(datetime.fromtimestamp(on_new["upcoming"]["new_moon"], OSLO).year, 2027)
+
+    def test_moon_distance_and_brightness_on_an_ordinary_selected_date(self):
+        model = SolarModel(61.115, 10.466, FLAT, OSLO)
+        selected = date(2026, 12, 11)
+        metrics = model.moon_day(model.day(selected))["metrics"]
+        self.assertEqual(datetime.fromtimestamp(metrics["time"], OSLO), datetime(2026, 12, 11, 12, tzinfo=OSLO))
+        self.assertGreater(metrics["distance_km"], 384_400)
+        self.assertLess(metrics["diameter_delta"], 0)
+        self.assertLess(metrics["brightness_delta"], metrics["diameter_delta"])
+
+    def test_full_moon_uses_its_own_orbital_distance_range(self):
+        model = SolarModel(61.115, 10.466, FLAT, OSLO)
+        november = model.moon_events(model.day(date(2026, 11, 23)))["next_full_moon"]
+        self.assertGreater(november["distance_km"], 360_000)
+        self.assertTrue(november["supermoon"])
+
+        before = model.moon_events(model.day(date(2026, 12, 23)))["next_full_moon"]
+        full = model.moon_events(model.day(date(2026, 12, 24)))["event"]
+        self.assertAlmostEqual(before["time"], full["time"], delta=1)
+        self.assertTrue(full["supermoon"])
+        self.assertAlmostEqual(full["distance_km"], 356_740, delta=40)
+        self.assertAlmostEqual(full["diameter_arcmin"], 33.5, delta=0.1)
+        self.assertAlmostEqual(full["diameter_delta"], 0.078, delta=0.001)
+        self.assertAlmostEqual(full["brightness_delta"], 0.16, delta=0.003)
+        self.assertAlmostEqual(
+            full["perigee_time"], datetime(2026, 12, 24, 9, 30, tzinfo=OSLO).timestamp(), delta=180
+        )
+
+        march = model.moon_events(model.day(date(2027, 3, 21)))["next_full_moon"]
+        self.assertFalse(march["supermoon"])
+
+    def test_observation_periods_join_across_midnight_and_exclude_daylight(self):
+        first = {"bands": [(0, 60, "daylight"), (60, 72, "civil"), (72, 100, "night")]}
+        second = {"bands": [(100, 135, "night"), (135, 142, "civil"), (142, 200, "daylight")]}
+        periods = moon_observation_periods(
+            50, 150, (first, second), [(45, 71), (90, 100), (100, 122), (135, 160)]
+        )
+        self.assertEqual(periods, [(60, 71), (90, 122), (135, 142)])
+        self.assertEqual(moon_observation_periods(50, 150, (first, second), []), [])
 
     def test_ridge_splits_direct_sun(self):
         horizon = Horizon(
