@@ -115,15 +115,15 @@ For today's date, **Moon conditions** shows the illuminated fraction of the luna
 
 ### Screenshots
 
-These cards use the [example profile from Øyer](examples/horizon.txt) and a flat profile at 0° for the same viewpoint. The screenshots show the Norwegian cards.
+These Norwegian cards show the [example profile from Øyer](examples/horizon.txt) on 22 December 2026 at 11:00 local time. Solar year compares it with a test horizon of 15° in every direction at the same location.
 
 #### Sun and moon today
 
-<img src="docs/images/sol-i-dag.webp" width="600" alt="Sun and moon conditions for Bokfinkvegen and a flat horizon, with dates for the next full and new moons">
+<img src="docs/images/sol-i-dag.webp" width="600" alt="Direct sun, changes since the solstice and the next supermoon in Øyer">
 
 #### Local horizon
 
-<img src="docs/images/lokal-horisont.webp" width="600" alt="Local horizon with two terrain profiles on the same axes">
+<img src="docs/images/lokal-horisont.webp" width="600" alt="Height of the Sun and Moon above the terrain in Øyer">
 
 #### Solar year
 
@@ -131,12 +131,69 @@ These cards use the [example profile from Øyer](examples/horizon.txt) and a fla
 
 ## Entities and calculations
 
+### Shared astronomy
+
+**Terrain Sun – Astronomy** provides one set of entities for the installation. The event instants are shared. Season names on this device follow the Home Assistant hemisphere. Cards use each profile's hemisphere. All dates use the Home Assistant time zone.
+
+| Shared entities with prefix `sensor.terrain_sun_` | Value |
+|---|---|
+| `next_spring_equinox`, `next_summer_solstice`, `next_autumn_equinox`, `next_winter_solstice` | Next equinoxes and solstices with times |
+| `next_full_moon`, `next_new_moon`, `next_supermoon` | Next full moon, new moon and supermoon |
+| `next_perigee`, `next_apogee` | Next nearest and farthest approach of the Moon |
+| `moon_distance`, `moon_diameter` | Distance in km and apparent diameter in arcminutes |
+| `moon_illumination`, `moon_brightness` | Illuminated percentage and percentage change in brightness at equal phase relative to 384,400 km |
+
+Timestamps advance when each event occurs. `binary_sensor.terrain_sun_supermoon_today` stays on for the whole local supermoon date. The shared lunar metrics update every 15 minutes and at events.
+
+### Direct sun and events per profile
+
+For a profile with ID `home`, the default prefix is `sensor.terrain_sun_home_`. Use your actual entity IDs if you have renamed them.
+
+| Suffix | Value |
+|---|---|
+| `solar_clearance`, `moon_clearance` | Upper limb minus terrain elevation along the same bearing in degrees. A negative value means the entire disc is hidden. |
+| `first_direct_sun`, `last_direct_sun` | Start of the first and end of the last direct-sun period within today's bounds. Unknown on sunless days. |
+| `sun_period_count`, `remaining_direct_duration` | Number of daily periods and remaining minutes of direct sun, excluding gaps |
+| `terrain_shade_percent` | Percentage of possible sunshine with a clear horizon blocked by terrain. Unknown if the denominator is zero. |
+| `direct_change`, `direct_since_solstice`, `daylight_since_solstice` | Change in direct sun since yesterday, direct sun since the last solstice and daylight since the last solstice, in minutes |
+| `today_events`, `next_events` | Today's events and all events on the next distinct event date |
+| `next_event_date`, `days_to_next_event` | Next event date and local calendar days until then |
+| `sunless_days` | Number of days without direct sun in the calendar year |
+
+`binary_sensor.terrain_sun_home_sunless_today` covers the entire day. It can be off even if the terrain is currently blocking the Sun.
+
+**Sun and moon today** compares the selected date with the most recent solstice date, including that day. Changes in first and last sun use local clock time. A dash means a time is missing. Remaining direct sun is live for today.
+
+**Solar year** shows today's events and the next events below the graph. They follow today's date even when exploring another year. Annual totals and local milestones refer to the selected year. All four sections start open. Click each heading to toggle it. The card remembers the choice during date and profile changes while open. Select an equinox or solstice line to see the time for that year.
+
+You can enable individual date sensors for each profile in **Settings → Devices & services → Entities**. These ten are disabled by default.
+
+| Events | Suffixes and event codes |
+|---|---|
+| Least and most direct sun | `shortest_sun`, `longest_sun` |
+| Earliest and latest start of direct sun | `earliest_first_sun`, `latest_first_sun` |
+| Earliest and latest end of direct sun | `earliest_last_sun`, `latest_last_sun` |
+| Largest change from the previous day | `largest_gain`, `largest_loss` |
+| Last and first sunny days surrounding a sunless period | `last_before_winter`, `first_after_winter` |
+
+Ties use the first occurrence. A continuous sunless period gives at most one minimum-duration event, at its start. If there are multiple gaps, the longest ones take priority for each boundary in the year. A period continuing past midnight does not create an extra sunrise. Missing events have no date.
+
+**Automations** can read the `event_types` list independently of the display language. The `events` attribute includes codes, dates and optional times in Unix seconds. The lists also include `spring_equinox`, `summer_solstice`, `autumn_equinox` and `winter_solstice`. This condition detects the day the Sun returns.
+
+```jinja
+{{ 'first_after_winter' in (state_attr('sensor.terrain_sun_home_today_events', 'event_types') or []) }}
+```
+
+### Calculation and storage
+
+Local positions update roughly once a minute and at calculated transitions. Daily values roll over at local midnight. Annual calculations run in the background, one profile at a time. Up to three years per profile persist locally across restarts. The horizon, coordinates, time zone and model version determine whether stored results can be reused. Annual values and distant transitions can be unknown while calculations are in progress.
+
 - The entities use the profile's viewpoint and the current local date in Home Assistant, even when a card displays another date or profile. Daily durations cover the entire local calendar day.
-- **Direct sun** is on when the apparent upper solar limb clears the terrain. **Next direct sun transition** gives the timestamp of the first transition through the end of the next local day when one occurs.
+- **Direct sun** is on when the apparent upper solar limb clears the terrain. **Next direct sun transition** gives the timestamp of the next change within the search window.
 - **Next start of direct sun** and **Next end of direct sun** give the first upcoming transition in each direction as timestamp sensors. Use them directly in time triggers. [Home Assistant time triggers](https://www.home-assistant.io/triggers/time/)
 - **Daylight in terrain shade now** is on during daylight with a clear horizon when terrain blocks the Sun. **Daylight in terrain shade today** totals these periods in minutes.
 - **Moon above terrain now** follows the upper lunar limb. **Next Moon crossing above terrain** and **Next Moon crossing below terrain** give separate timestamps. **Moon duration above terrain today** totals the periods in minutes.
-- Timestamp sensors look ahead to the end of the next local day. An interval that continues across midnight is treated as one period. A transition outside the calculated time range is shown as **Unknown**.
+- The search for Sun and Moon crossings starts with today and tomorrow. When needed, it extends up to 366 days ahead. Solar crossings reuse annual results. Lunar crossings are calculated one day at a time and stored for reuse. An interval that continues across midnight is treated as one period. A transition outside the calculated time range is shown as **Unknown**.
 - Sensors report today's direct-sun duration and daylight duration with a clear horizon in minutes, along with the Sun's geometric elevation, azimuth, and the terrain elevation in the Sun's direction. Live readings update roughly once per minute.
 - Terrain angles are interpolated linearly around the compass. Solar position follows the NOAA/Meeus model. Direct sun uses the apparent upper limb with standard refraction and a solar radius of 0.26667°. Standard sunrise and sunset use a geometric solar elevation of −0.833°. Twilight thresholds are −6°, −12°, and −18°.
 - The model looks for crossings at one-minute intervals and refines crossing times to the nearest second. Short intervals can occur between the samples. Total direct-sun duration sums all visible periods in a day. Times are displayed locally, and durations use elapsed time.

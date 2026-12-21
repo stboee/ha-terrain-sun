@@ -234,6 +234,77 @@ def _moon_events(start: int, end: int) -> dict:
         quarter = NextMoonQuarter(quarter)
 
 
+@lru_cache(maxsize=32)
+def season_events(year: int, zone: ZoneInfo, south: bool) -> list[dict]:
+    """Shared read-only events. Derive local dates before formatting the clock."""
+    events = Seasons(year)
+    kinds = ("spring_equinox", "summer_solstice", "autumn_equinox", "winter_solstice")
+    if south:
+        kinds = kinds[2:] + kinds[:2]
+    instants = (events.mar_equinox, events.jun_solstice, events.sep_equinox, events.dec_solstice)
+    result = []
+    for kind, instant in zip(kinds, instants, strict=True):
+        local = instant.Utc().replace(tzinfo=UTC).astimezone(zone)
+        result.append({"kind": kind, "date": local.date().isoformat(), "time": local.timestamp()})
+    return result
+
+
+def astronomy_values(now: datetime, zone: ZoneInfo, south: bool, previous: dict) -> dict:
+    """Refresh shared metrics, carrying future events forward until they occur."""
+    today = now.astimezone(zone).date()
+    stamp = now.timestamp()
+    start = int(datetime.combine(today, time.min, zone).timestamp())
+    end = int(datetime.combine(today + timedelta(days=1), time.min, zone).timestamp())
+    phases = _moon_events(start, end)
+    event = phases["event"]
+    result = {"supermoon_today": bool(event and event.get("supermoon")), "midnight": end}
+    for year in (today.year, today.year + 1):
+        for season in season_events(year, zone, south):
+            if season["time"] > stamp:
+                result.setdefault("next_" + season["kind"], season["time"])
+    for kind, upcoming in phases["upcoming"].items():
+        result["next_" + kind] = (
+            event["time"] if event and event["kind"] == kind and event["time"] > stamp else upcoming
+        )
+
+    if previous.get("next_supermoon", 0) > stamp:
+        result["next_supermoon"] = previous["next_supermoon"]
+    else:
+        # Use the same daily event and criterion as the two Moon cards.
+        candidate = result["next_full_moon"]
+        for _ in range(36):
+            day = datetime.fromtimestamp(candidate, zone).date()
+            bounds = [int(datetime.combine(day + timedelta(days=i), time.min, zone).timestamp()) for i in (0, 1)]
+            cycle = _moon_events(*bounds)
+            if cycle["event"] and cycle["event"].get("supermoon"):
+                result["next_supermoon"] = cycle["event"]["time"]
+                break
+            candidate = cycle["upcoming"]["full_moon"]
+
+    at = _astronomy_time(now)
+    if min(previous.get("next_perigee", 0), previous.get("next_apogee", 0)) > stamp:
+        for key in ("next_perigee", "next_apogee"):
+            result[key] = previous[key]
+    else:
+        apsis = SearchLunarApsis(at)
+        for _ in range(3):
+            value = apsis.time.Utc().replace(tzinfo=UTC).timestamp()
+            if value > stamp:
+                key = "next_perigee" if apsis.kind == ApsisKind.Pericenter else "next_apogee"
+                result.setdefault(key, value)
+            if "next_perigee" in result and "next_apogee" in result:
+                break
+            apsis = NextLunarApsis(apsis)
+    metrics = _moon_metrics(at)
+    result.update(
+        moon_distance=round(metrics["distance_km"]),
+        moon_diameter=round(metrics["diameter_arcmin"], 2),
+        moon_brightness=round(metrics["brightness_delta"] * 100, 2),
+        moon_illumination=round(Illumination(Body.Moon, at).phase_fraction * 100, 2),
+    )
+    return result
+
+
 def moon_observation_periods(
     start: float,
     end: float,
@@ -368,9 +439,8 @@ class SolarModel:
         """Return read-only phase events shared by profiles in the same time zone."""
         return _moon_events(day["start"], day["end"])
 
-    def moon_day(self, day: dict) -> dict:
-        """Calculate the local day's lunar phase, terrain visibility and phase events."""
-        start, end = day["start"], day["end"]
+    def moon_periods(self, start: int, end: int) -> list[tuple[int, int]]:
+        """Scan only the upper limb for a bounded interval, without building a path."""
 
         def above_terrain(stamp: int) -> bool:
             return self.moon_position(datetime.fromtimestamp(stamp, UTC))["above_terrain"]
@@ -392,6 +462,11 @@ class SolarModel:
         if above and period_start < end:
             periods.append((period_start, end))
 
+        return periods
+
+    def moon_day(self, day: dict) -> dict:
+        """Calculate lunar conditions for one local day."""
+        periods = self.moon_periods(day["start"], day["end"])
         noon = datetime.combine(date.fromisoformat(day["date"]), time(12), self.zone)
         return {
             "noon": self.moon_phase(noon),
@@ -409,17 +484,9 @@ class SolarModel:
             result.append([stamp, position["azimuth"], position["elevation"]])
         return result
 
-    def season_events(self, year: int) -> list[dict[str, str]]:
-        """Calculate the four events as local dates, named for the hemisphere."""
-        events = Seasons(year)
-        kinds = ("spring_equinox", "summer_solstice", "autumn_equinox", "winter_solstice")
-        if self.latitude < 0:
-            kinds = kinds[2:] + kinds[:2]
-        instants = (events.mar_equinox, events.jun_solstice, events.sep_equinox, events.dec_solstice)
-        return [
-            {"kind": kind, "date": instant.Utc().replace(tzinfo=UTC).astimezone(self.zone).date().isoformat()}
-            for kind, instant in zip(kinds, instants, strict=True)
-        ]
+    def season_events(self, year: int) -> list[dict]:
+        """Name each instant for the profile's hemisphere."""
+        return season_events(year, self.zone, self.latitude < 0)
 
     def next_season_events(self, today: date) -> list[dict]:
         """Find the next occurrence per event and count local calendar days."""

@@ -16,16 +16,20 @@ from aiohttp.helpers import content_disposition_header
 from homeassistant.auth.permissions.const import CAT_CONFIG_ENTRIES
 from homeassistant.components import lovelace, websocket_api
 from homeassistant.components.frontend import add_extra_js_url, remove_extra_js_url
-from homeassistant.components.http import HomeAssistantView, KEY_HASS, StaticPathConfig, require_admin
+from homeassistant.components.http import (
+    KEY_HASS,
+    HomeAssistantView,
+    StaticPathConfig,
+    require_admin,
+)
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import EVENT_CORE_CONFIG_UPDATE, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
 from .engine import (
@@ -36,7 +40,9 @@ from .engine import (
     next_matching_day,
     next_transitions,
 )
+from .events import last_solstice, solstice_delta
 from .profile_data import export_horizon, export_profile
+from .schedule import AnnualSchedule, AstronomyRuntime, TimedCoordinator, remove_years
 
 DOMAIN = "terrain_sun"
 PLATFORMS = (Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SELECT)
@@ -45,7 +51,7 @@ DEFAULT_PROFILE = "default_profile"
 _LOGGER = logging.getLogger(__name__)
 
 
-class TerrainRuntime(DataUpdateCoordinator[dict]):
+class TerrainRuntime(TimedCoordinator):
     """Cache chart data and update the current conditions on the server."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, profile_id: str, profile: dict):
@@ -70,9 +76,14 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
         self._days: OrderedDict[date, dict] = OrderedDict()
         self._moon_paths: OrderedDict[tuple[int, ...], list[list]] = OrderedDict()
         self._moon_days: OrderedDict[int, dict] = OrderedDict()
-        self._years: OrderedDict[int, dict] = OrderedDict()
+        worker = hass.data.setdefault(DOMAIN, {}).setdefault("annual_worker", asyncio.Lock())
+        self.schedule = AnnualSchedule(hass, entry.entry_id, profile_id, self.model, worker)
         self._day_lock = asyncio.Lock()
-        self._year_lock = asyncio.Lock()
+        self._daily = OrderedDict()
+        self._extended = {}
+        self._jobs = set()
+        self._events_date = None
+        self._events = {}
 
     async def _async_day(self, today: date) -> dict:
         """Return cached day data. Copy any nested values before changing them."""
@@ -149,42 +160,65 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
             ),
         }
 
-    def _calculate_year(self, year: int) -> dict:
-        current = date(year, 1, 1)
-        stop = date(year + 1, 1, 1)
-        days = []
-        while current < stop:
-            days.append(self.model.day(current, details=False))
-            current += timedelta(days=1)
-        seasons = self.model.season_events(year)
-        return {
-            "year": year,
-            "zone": self.model.zone.key,
-            "days": days,
-            "seasons": seasons,
-            "solstices": [
-                {"month": str(month), "date": event["date"]}
-                for month, event in zip((6, 12), seasons[1::2], strict=True)
-            ],
-            "totals": {
-                key: sum(day["totals"][key] for day in days)
-                for key in ("direct", "daylight", "terrain_shade", "clear_horizon")
-            },
-        }
-
     async def async_year(self, year: int) -> dict:
-        async with self._year_lock:
-            if year not in self._years:
-                self._years[year] = await self.hass.async_add_executor_job(
-                    self._calculate_year, year
-                )
-                if len(self._years) > 3:
-                    self._years.popitem(last=False)
-            self._years.move_to_end(year)
-            return self._years[year]
+        return await self.schedule.async_year(year)
+
+    def _start_job(self, key, compute):
+        if key in self._jobs:
+            return
+        self._jobs.add(key)
+
+        async def run():
+            try:
+                await compute()
+                await self.async_refresh()
+            except Exception:
+                _LOGGER.exception("Background calculation failed for %s", self.profile_id)
+            finally:
+                self._jobs.discard(key)
+
+        self.config_entry.async_create_background_task(
+            self.hass, run(), f"terrain_sun_{self.profile_id}_{key}", eager_start=False
+        )
+
+    def _transitions(self, today, lunar, periods, following, stamp, end):
+        near = next_transitions(periods, following, stamp, end)
+        if None not in near:
+            return near
+        key = (today, lunar)
+        far = self._extended.get(key, {})
+        needed = {rising for rising, value in zip((True, False), near)
+                  if value is None and rising not in far}
+        if needed:
+            async def search():
+                visible = bool(following and following[-1][1] == end)
+                found = await self.schedule.async_extended(today, lunar, visible, needed)
+                self._extended[key] = {**far, **{side: found.get(side) for side in needed}}
+
+            self._start_job(key, search)
+        return tuple(value if value is not None else far.get(rising)
+                     for rising, value in zip((True, False), near))
 
     async def _async_update_data(self) -> dict:
-        return await self.async_current(include_moon=True)
+        now = datetime.now(UTC)
+        today = now.astimezone(self.model.zone).date()
+        current = await self.async_current(now, include_moon=True)
+        if self._events_date != today:
+            async def load_summary():
+                self._events = await self.schedule.async_summary(today)
+                self._events_date = today
+
+            self._start_job(("events", today), load_summary)
+        else:
+            current.update(self._events)
+        self._extended = {key: data for key, data in self._extended.items() if key[0] == today}
+        # Midnight updates the daily values. A change in free-horizon visibility
+        # may also change the shade sensor without a terrain crossing.
+        boundaries = [current["day"]["end"], current["next"],
+                      current["next_moon_above_terrain"], current["next_moon_below_terrain"]]
+        boundaries.extend(band[1] for band in current["day"]["bands"])
+        self.schedule_boundary(min(value for value in boundaries if value and value > now.timestamp()))
+        return current
 
     async def async_matching_day(self, reference_date: date) -> dict | None:
         year = await self.async_year(reference_date.year)
@@ -213,21 +247,31 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
 
     async def async_daily(self, selected: date) -> tuple[dict, dict]:
         """Get the selected day, its comparisons and tomorrow's transition data."""
+        if selected in self._daily:
+            self._daily.move_to_end(selected)
+            return self._daily[selected]
         last_week, yesterday, day, tomorrow, next_week = await asyncio.gather(
             *(
                 self._async_day(selected + timedelta(days=offset))
                 for offset in (-7, -1, 0, 1, 7)
             )
         )
+        turn = await self.hass.async_add_executor_job(last_solstice, self.model, selected)
+        reference = await self._async_day(turn)
         direct_seconds = day["totals"]["direct"]
-        return {
+        result = {
             "zone": self.model.zone.key,
             "day": day,
+            "since_solstice": solstice_delta(day, reference, self.model.zone),
             "yesterday_delta": direct_seconds - yesterday["totals"]["direct"],
             "tomorrow_delta": tomorrow["totals"]["direct"] - direct_seconds,
             "last_week_delta": direct_seconds - last_week["totals"]["direct"],
             "next_week_delta": next_week["totals"]["direct"] - direct_seconds,
         }, tomorrow
+        self._daily[selected] = result
+        if len(self._daily) > 6:
+            self._daily.popitem(last=False)
+        return result
 
     async def async_current(self, now: datetime | None = None, *, include_moon: bool = False) -> dict:
         now = now or datetime.now(UTC)
@@ -238,16 +282,24 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
         pos = self.model.position(stamp)
         terrain = self.model.horizon.at(pos.azimuth)
         direct = pos.upper_limb >= terrain
-        sun_start, sun_end = next_transitions(day["direct"], tomorrow["direct"], stamp, tomorrow["end"])
+        sun_start, sun_end = self._transitions(
+            today, False, day["direct"], tomorrow["direct"], stamp, tomorrow["end"]
+        )
         current = {
             **daily,
             "time": int(stamp),
             "azimuth": pos.azimuth,
             "elevation": pos.elevation,
             "upper_limb": pos.upper_limb,
+            "sunless_today": not day["direct"],
+            "first_direct_sun": day["direct"][0][0] if day["direct"] else None,
+            "last_direct_sun": day["direct"][-1][1] if day["direct"] else None,
+            "solar_clearance": pos.upper_limb - terrain,
+            "remaining": sum(max(0, last - max(first, stamp)) for first, last in day["direct"]),
             "terrain": terrain,
             "direct": direct,
             "next": min((event for event in (sun_start, sun_end) if event is not None), default=None),
+            "search_pending": (today, False) in self._jobs,
             "next_direct_sun_start": sun_start,
             "next_direct_sun_end": sun_end,
             "terrain_shade_now": pos.upper_limb >= 0 and not direct,
@@ -260,19 +312,26 @@ class TerrainRuntime(DataUpdateCoordinator[dict]):
             self.async_moon_details(tomorrow, None),
             self.hass.async_add_executor_job(self.model.moon_position, now),
         )
-        moon_start, moon_end = next_transitions(
-            moon_today["periods"], moon_tomorrow["periods"], stamp, tomorrow["end"]
+        moon_start, moon_end = self._transitions(
+            today, True, moon_today["periods"], moon_tomorrow["periods"], stamp, tomorrow["end"]
         )
         return {
             **current,
             "moon_above_terrain": moon["above_terrain"],
+            "moon_clearance": moon["upper_limb"] - moon["terrain"],
             "moon_duration": sum(end - start for start, end in moon_today["periods"]),
             "next_moon_above_terrain": moon_start,
             "next_moon_below_terrain": moon_end,
         }
 
 
-type TerrainConfigEntry = ConfigEntry[dict[str, TerrainRuntime]]
+class ProfileRuntimes(dict[str, TerrainRuntime]):
+    """Iterate only over real profiles, keeping the shared device separate."""
+
+    astronomy: AstronomyRuntime
+
+
+type TerrainConfigEntry = ConfigEntry[ProfileRuntimes]
 
 
 def default_profile_id(entry: TerrainConfigEntry) -> str:
@@ -436,7 +495,10 @@ async def _async_get_data(hass, connection, message):
                 raise ValueError("Year is outside the allowed range")
             annual = await runtime.async_year(year)
             next_seasons = await hass.async_add_executor_job(runtime.model.next_season_events, today)
-            result = {**annual, "today": today.isoformat(), "next_seasons": next_seasons}
+            overview = await runtime.schedule.async_summary(today)
+            result = {**annual, "today": today.isoformat(), "next_seasons": next_seasons,
+                      "events": {key: overview[key] for key in
+                                 ("today_events", "next_events", "next_event_date", "days_to_next_event")}}
         else:
             day = date.fromisoformat(message.get("date", today.isoformat()))
             if abs(day.year - today.year) > 5:
@@ -455,7 +517,8 @@ async def _async_get_data(hass, connection, message):
                         )
                         result["moon_details"] = {**events, "metrics": metrics}
                 else:
-                    result, _ = await runtime.async_daily(day)
+                    daily, _ = await runtime.async_daily(day)
+                    result = dict(daily)
                     if message.get("moon_details"):
                         result["moon_details"] = await runtime.async_moon_details(result["day"], None)
                 result["today"] = today.isoformat()
@@ -553,16 +616,26 @@ def _is_card_resource(item: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: TerrainConfigEntry) -> bool:
     """Set up entities and the shared calculation service."""
-    runtimes = {
+    runtimes = ProfileRuntimes({
         profile_id: TerrainRuntime(hass, entry, profile_id, profile)
         for profile_id, profile in entry.data["profiles"].items()
-    }
-    await asyncio.gather(*(runtime.async_config_entry_first_refresh() for runtime in runtimes.values()))
+    })
+    runtimes.astronomy = AstronomyRuntime(hass, entry)
+    await asyncio.gather(*(runtime.async_config_entry_first_refresh()
+                           for runtime in (*runtimes.values(), runtimes.astronomy)))
     integration = await async_get_integration(hass, DOMAIN)
     await _async_register_resource(hass, str(integration.version))
     entry.runtime_data = runtimes
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     hass.data[DOMAIN]["entries"][entry.entry_id] = entry
+    location = (hass.config.latitude, hass.config.longitude, hass.config.time_zone)
+
+    @callback
+    def core_settings_updated(_event):
+        if location != (hass.config.latitude, hass.config.longitude, hass.config.time_zone):
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, core_settings_updated))
     return True
 
 
@@ -603,6 +676,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: TerrainConfigEntry) ->
 async def async_remove_entry(hass: HomeAssistant, entry: TerrainConfigEntry) -> None:
     """Clean up only our dashboard resource when the integration is removed."""
     async with profile_lock(hass):
+        for profile_id in entry.data.get("profiles", {}):
+            await remove_years(hass, entry.entry_id, profile_id)
         panoramas = {profile.get("panorama_id") for profile in entry.data.get("profiles", {}).values()}
         for panorama_id in panoramas:
             await async_remove_unused_panorama(hass, panorama_id)

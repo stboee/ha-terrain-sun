@@ -35,6 +35,7 @@ from . import (
 from .binary_sensor import BINARY_SENSORS
 from .engine import ConflictingCoordinatesError
 from .profile_data import MAX_UPLOAD, parse_upload
+from .schedule import remove_years
 from .sensor import SENSORS
 
 _LOGGER = logging.getLogger(__name__)
@@ -186,6 +187,7 @@ class TerrainSunConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         and device.config_entries == {entry.entry_id}
                     ):
                         registry.async_remove_device(device.id)
+                    await remove_years(self.hass, entry.entry_id, profile_id)
                     await self._async_cleanup_panorama(removed.get("panorama_id"))
                     return result
                 errors["confirm"] = "confirm_removal"

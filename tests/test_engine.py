@@ -41,7 +41,12 @@ class SolarTest(unittest.TestCase):
         today = date(2026, 12, 21)
         upcoming = model.next_season_events(today)
         self.assertEqual(len(upcoming), 4)
-        self.assertEqual(upcoming[0], {"kind": "winter_solstice", "date": today.isoformat(), "days": 0})
+        first = upcoming[0]
+        self.assertEqual(first["kind"], "winter_solstice")
+        self.assertEqual(first["date"], today.isoformat())
+        self.assertEqual(first["days"], 0)
+        self.assertEqual(datetime.fromtimestamp(first["time"], OSLO).strftime("%Y-%m-%d %H:%M"),
+                         "2026-12-21 21:50")
         self.assertTrue(all(event["date"].startswith("2027-") for event in upcoming[1:]))
         self.assertEqual(
             [event["days"] for event in upcoming],

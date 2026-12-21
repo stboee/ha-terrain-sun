@@ -120,6 +120,12 @@
       },
       "moon_above_terrain": {
         "name": "Månen over terrenget nå"
+      },
+      "sunless_today": {
+        "name": "Ingen direkte sol i dag"
+      },
+      "supermoon_today": {
+        "name": "Supermåne i dag"
       }
     },
     "sensor": {
@@ -158,6 +164,120 @@
       },
       "moon_above_terrain_duration": {
         "name": "Månetid over terrenget i dag"
+      },
+      "solar_clearance": {
+        "name": "Solas høyde over terrenget"
+      },
+      "moon_clearance": {
+        "name": "Månens høyde over terrenget"
+      },
+      "first_direct_sun": {
+        "name": "Første direkte sol i dag"
+      },
+      "last_direct_sun": {
+        "name": "Siste direkte sol i dag"
+      },
+      "sun_period_count": {
+        "name": "Antall solperioder i dag"
+      },
+      "remaining_direct_duration": {
+        "name": "Gjenstående direkte soltid i dag"
+      },
+      "terrain_shade_percent": {
+        "name": "Andel i terrengskygge i dag"
+      },
+      "direct_change": {
+        "name": "Endring i direkte soltid fra i går"
+      },
+      "direct_since_solstice": {
+        "name": "Endring i direkte soltid siden siste solverv"
+      },
+      "daylight_since_solstice": {
+        "name": "Endring i dagslengde siden siste solverv"
+      },
+      "today_events": {
+        "name": "Dagens hendelser"
+      },
+      "next_events": {
+        "name": "Neste hendelse"
+      },
+      "next_event_date": {
+        "name": "Dato for neste hendelse"
+      },
+      "days_to_next_event": {
+        "name": "Dager til neste hendelse"
+      },
+      "sunless_days": {
+        "name": "Dager uten direkte sol i år"
+      },
+      "next_full_moon": {
+        "name": "Neste fullmåne"
+      },
+      "next_new_moon": {
+        "name": "Neste nymåne"
+      },
+      "next_supermoon": {
+        "name": "Neste supermåne"
+      },
+      "next_perigee": {
+        "name": "Neste perigeum"
+      },
+      "next_apogee": {
+        "name": "Neste apogeum"
+      },
+      "moon_distance": {
+        "name": "Måneavstand"
+      },
+      "moon_diameter": {
+        "name": "Tilsynelatende månediameter"
+      },
+      "moon_brightness": {
+        "name": "Relativ lysstyrke ved samme månefase"
+      },
+      "moon_illumination": {
+        "name": "Belyst andel av månen"
+      },
+      "next_spring_equinox": {
+        "name": "Neste vårjevndøgn"
+      },
+      "next_summer_solstice": {
+        "name": "Neste sommersolverv"
+      },
+      "next_autumn_equinox": {
+        "name": "Neste høstjevndøgn"
+      },
+      "next_winter_solstice": {
+        "name": "Neste vintersolverv"
+      },
+      "shortest_sun": {
+        "name": "Korteste direkte soltid i år"
+      },
+      "longest_sun": {
+        "name": "Lengste direkte soltid i år"
+      },
+      "earliest_first_sun": {
+        "name": "Tidligste morgensol i år"
+      },
+      "latest_first_sun": {
+        "name": "Seneste morgensol i år"
+      },
+      "earliest_last_sun": {
+        "name": "Tidligste slutt på kveldssol i år"
+      },
+      "latest_last_sun": {
+        "name": "Seneste slutt på kveldssol i år"
+      },
+      "largest_gain": {
+        "name": "Største økning i soltid i år"
+      },
+      "largest_loss": {
+        "name": "Største reduksjon i soltid i år"
+      },
+      "last_before_winter": {
+        "name": "Siste soldag før solfri periode i år"
+      },
+      "first_after_winter": {
+        "name": "Første soldag etter solfri periode i år"
       }
     },
     "select": {

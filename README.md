@@ -117,15 +117,15 @@ For dagens dato viser **Måneforhold** belyst andel av måneskiven, om månen er
 
 ### Skjermbilder
 
-Kortene er vist i Home Assistant med [eksempelprofilen fra Øyer](examples/horizon.txt) og en flat profil på 0° ved samme utsiktspunkt.
+Kortene viser [eksempelprofilen fra Øyer](examples/horizon.txt) 22. desember 2026 kl. 11.00. Solåret sammenligner med en testprofil som har 15° høydevinkel i alle retninger på samme sted.
 
 #### Sol og måne i dag
 
-<img src="docs/images/sol-i-dag.webp" width="600" alt="Sol- og måneforhold for Bokfinkvegen og en flat horisont, med datoene for neste fullmåne og nymåne">
+<img src="docs/images/sol-i-dag.webp" width="600" alt="Direkte soltid, endringer siden solverv og neste supermåne i Øyer">
 
 #### Lokal horisont
 
-<img src="docs/images/lokal-horisont.webp" width="600" alt="Lokal horisont med to terrengprofiler på samme akse">
+<img src="docs/images/lokal-horisont.webp" width="600" alt="Lokal horisont i Øyer med solas og månens høyde over terrenget">
 
 #### Solåret
 
@@ -133,12 +133,69 @@ Kortene er vist i Home Assistant med [eksempelprofilen fra Øyer](examples/horiz
 
 ## Entiteter og beregninger
 
+### Felles astronomi
+
+**Terrain Sun – Astronomi** har ett sett med entiteter for hele installasjonen. Tidspunktene er felles. Navn på årstider følger halvkulen til Home Assistant på denne enheten og halvkulen til den enkelte profilen i kortene. Alle datoer følger Home Assistants tidssone.
+
+| Felles entiteter med prefiks `sensor.terrain_sun_` | Verdi |
+|---|---|
+| `next_spring_equinox`, `next_summer_solstice`, `next_autumn_equinox`, `next_winter_solstice` | Neste jevndøgn og solverv med klokkeslett |
+| `next_full_moon`, `next_new_moon`, `next_supermoon` | Neste fullmåne, nymåne og supermåne |
+| `next_perigee`, `next_apogee` | Neste gang månen er nærmest og lengst fra jorda |
+| `moon_distance`, `moon_diameter` | Avstand i km og tilsynelatende diameter i bueminutter |
+| `moon_illumination`, `moon_brightness` | Belyst andel i prosent og prosentvis endring i lysstyrke ved samme fase sammenlignet med 384 400 km |
+
+Tidsstemplene går videre når hendelsen har inntruffet. `binary_sensor.terrain_sun_supermoon_today` er på hele den lokale supermånedagen. Måneverdiene på fellesenheten oppdateres hvert kvarter og ved hendelser.
+
+### Soltid og merkedager per profil
+
+Bruk for eksempel prefikset `sensor.terrain_sun_hjemme_` for profil-ID `hjemme`. Velg riktig entitet i Home Assistant dersom du har endret ID-en.
+
+| Endelse | Verdi |
+|---|---|
+| `solar_clearance`, `moon_clearance` | Høyde over terrenget i grader. Øvre rand minus terrenghøyde i samme retning. En negativ verdi betyr at hele skiven er skjult. |
+| `first_direct_sun`, `last_direct_sun` | Start på første og slutt på siste solperiode innenfor døgnet. Ukjent på solfrie dager. |
+| `sun_period_count`, `remaining_direct_duration` | Antall solperioder og gjenstående direkte sol i minutter, med alle pauser trukket fra |
+| `terrain_shade_percent` | Andel av mulig soltid ved fri horisont i terrengskygge. Ukjent hvis mulig soltid er null. |
+| `direct_change`, `direct_since_solstice`, `daylight_since_solstice` | Endring i direkte soltid fra i går, og endringer i direkte soltid og dagslengde fra siste solvervsdato, i minutter |
+| `today_events`, `next_events` | Dagens hendelser og alle hendelser på neste dato med minst én hendelse |
+| `next_event_date`, `days_to_next_event` | Neste hendelsesdato og antall lokale kalenderdager dit |
+| `sunless_days` | Antall døgn uten direkte sol i kalenderåret |
+
+`binary_sensor.terrain_sun_hjemme_sunless_today` gjelder hele døgnet. Den kan være av selv om sola er bak fjellet akkurat nå.
+
+**Sol og måne i dag** sammenligner den valgte datoen med siste solvervsdato, inkludert selve solvervsdagen. Endringene i første og siste sol bruker lokalt klokkeslett. En strek betyr at et av tidspunktene mangler. Dagens gjenstående soltid følger klokka.
+
+**Solåret** viser dagens og neste hendelser under grafen. Disse følger dagens dato også når du utforsker et annet år. Årssummer og lokale merkedager følger valgt år. De fire seksjonene er åpne fra start. Lukk dem enkeltvis ved å trykke på overskriften. Kortet husker valgene ved dato- og profilbytte mens det står åpent. Velg en merkedagslinje i grafen for å se tidspunktet for det aktuelle solvervet eller jevndøgnet.
+
+Aktiver eventuelt egne datosensorer på profilen under **Innstillinger → Enheter og tjenester → Entiteter**. Disse ti er deaktivert fra start.
+
+| Hendelser | Endelser og hendelseskoder |
+|---|---|
+| Korteste og lengste direkte soltid | `shortest_sun`, `longest_sun` |
+| Tidligste og seneste start på morgensol | `earliest_first_sun`, `latest_first_sun` |
+| Tidligste og seneste slutt på kveldssol | `earliest_last_sun`, `latest_last_sun` |
+| Største økning og reduksjon fra dagen før | `largest_gain`, `largest_loss` |
+| Siste soldag før og første soldag etter en solfri periode | `last_before_winter`, `first_after_winter` |
+
+Ved lik verdi brukes den første forekomsten. En sammenhengende periode uten sol gir høyst én markering av korteste soltid, ved starten. Ved flere solfrie perioder prioriteres de lengste for hver grense i året. Et døgnskifte midt i en solperiode regnes ikke som en ny oppgang. Manglende merkedager har ingen dato.
+
+**Automasjoner** kan lese listen `event_types` i stedet for oversatt tekst. Attributtet `events` inneholder hendelsene med kode, dato og eventuelt tidspunkt i Unix-sekunder. Kalenderdagene inkluderer også `spring_equinox`, `summer_solstice`, `autumn_equinox` og `winter_solstice`. Dette vilkåret er sant på dagen sola kommer tilbake.
+
+```jinja
+{{ 'first_after_winter' in (state_attr('sensor.terrain_sun_hjemme_today_events', 'event_types') or []) }}
+```
+
+### Beregning og lagring
+
+Lokale posisjoner oppdateres omtrent hvert minutt og ved beregnede overganger. Døgnverdier byttes ved lokal midnatt. Årsberegninger kjøres i bakgrunnen, én profil om gangen, og opptil tre år per profil lagres lokalt mellom omstarter. Årsdata fornyes når horisont, posisjon, tidssone eller beregningsmodell endres. Nye årsverdier og fjerne overganger kan stå som ukjente mens beregningen pågår.
+
 - Entitetene følger profilens utsiktspunkt og Home Assistants lokale dato, også når du velger en annen dato eller profil i et kort. Døgnvarighetene gjelder hele det lokale kalenderdøgnet.
-- Binærsensoren **Direkte sol** viser om øvre solrand er over terrengprofilen. Sensoren **Neste overgang for direkte sol** gir et tidsstempel for første overgang innen utgangen av neste lokale døgn, når en slik overgang finnes.
+- Binærsensoren **Direkte sol** viser om øvre solrand er over terrengprofilen. Sensoren **Neste overgang for direkte sol** gir et tidsstempel for første kommende overgang innenfor søkeperioden.
 - Tidsstemplene for **Neste start med direkte sol** og **Neste slutt på direkte sol** viser første kommende overgang i hver retning. De kan brukes direkte i tidsutløsere. [Tidsutløsere i Home Assistant](https://www.home-assistant.io/triggers/time/)
 - **Dagslys i terrengskygge nå** er på når øvre solrand har passert 0° etter refraksjon og terrenget skjermer sola. **Dagslys i terrengskygge i dag** summerer disse periodene i minutter.
 - **Månen over terrenget nå** følger øvre månerand. **Neste gang månen kommer over terrenget** og **Neste gang månen går under terrenget** gir egne tidsstempler. **Månetid over terrenget i dag** summerer periodene i minutter.
-- Tidsstemplene søker fram til slutten av neste lokale døgn. En sammenhengende periode som krysser midnatt gir én periode. En overgang utenfor det beregnede tidsrommet vises som **Ukjent**.
+- Søket etter neste overgang for sol og måne starter med i dag og i morgen. Ved behov fortsetter det opptil 366 dager framover. Solsøket bruker årsdata. Månesøket bruker ett døgn om gangen og gjenbruker beregnede perioder. En sammenhengende periode som krysser midnatt gir én periode. En overgang utenfor det beregnede tidsrommet vises som **Ukjent**.
 - Sensorer gir dagens direkte soltid og dagslengde ved fri horisont i minutter, samt solas geometriske høyde, azimut og terrenghøyden i solretningen. Nåverdiene oppdateres omtrent hvert minutt.
 - Terrengprofilen interpoleres lineært rundt hele kompasset. Solposisjonen følger NOAA/Meeus-modellen. Direkte sol bruker tilsynelatende øvre solrand med standard refraksjon og en solradius på 0,26667°. Standard soloppgang og solnedgang bruker −0,833° geometrisk solhøyde. Skumringsgrensene er −6°, −12° og −18°.
 - Modellen søker etter kryssinger i trinn på ett minutt og beregner tidspunktet for kryssinger mellom søkepunktene til nærmeste hele sekund. Svært korte perioder kan falle mellom søkepunktene. Beregnet direkte soltid er summen av alle synlige perioder i døgnet. Tider vises i lokal tid, mens varigheter beregnes i faktisk medgått tid.

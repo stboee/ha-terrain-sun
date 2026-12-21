@@ -28,7 +28,33 @@ const WORDS = {
     direct: "Direkte sol", terrain_shade: "Dagslys i terrengskygge", daylight: "Dagslengde ved fri horisont",
     daylight_phase: "Dagslys", civil: "Borgerlig skumring", nautical: "Nautisk skumring",
     astronomical: "Astronomisk skumring", night: "Natt", golden: "Gyllen time",
-    nextSun: "Neste direkte sol", nextShade: "Sola forsvinner", noChange: "Ingen overgang innen i morgen",
+    nextSun: "Neste direkte sol", nextShade: "Sola forsvinner",
+    shortest_sun: "Korteste direkte soltid",
+    longest_sun: "Lengste direkte soltid",
+    earliest_first_sun: "Tidligste morgensol",
+    latest_first_sun: "Seneste morgensol",
+    earliest_last_sun: "Tidligste slutt på kveldssol",
+    latest_last_sun: "Seneste slutt på kveldssol",
+    largest_gain: "Største økning i soltid",
+    largest_loss: "Største reduksjon i soltid",
+    last_before_winter: "Siste soldag før solfri periode",
+    first_after_winter: "Første soldag etter solfri periode",
+    clearance: "Høyde over terreng",
+    sinceSolstice: "Siden siste solverv",
+    earlier: "tidligere",
+    later: "senere",
+    firstSun: "Første direkte sol",
+    lastSun: "Siste direkte sol",
+    remaining: "Gjenstående direkte soltid",
+    sunlessDays: "Dager uten direkte sol",
+    localEvents: "Lokale merkedager",
+    todayEvents: "Dagens hendelser",
+    nextEvents: "Neste hendelse",
+    none: "Ingen",
+    daylightChange: "Endring i dagslengde",
+    sunChange: "Endring i direkte soltid",
+    noChange: "Ingen overgang funnet",
+    searching: "Søker videre …",
     noSun: "Ingen direkte sol", sunNow: "Direkte sol nå", behind: "Sola er under terrenghorisonten",
     periods: "Solperioder", phases: "Lysfaser", fromYesterday: "Endring fra i går", toTomorrow: "Endring til i morgen",
     fromPreviousDay: "Endring fra dagen før", toFollowingDay: "Endring til neste dag",
@@ -69,7 +95,33 @@ const WORDS = {
     direct: "Direct sun", terrain_shade: "Daylight in terrain shade", daylight: "Daylight duration with a clear horizon",
     daylight_phase: "Daylight", civil: "Civil twilight", nautical: "Nautical twilight",
     astronomical: "Astronomical twilight", night: "Night", golden: "Golden hour",
-    nextSun: "Next direct sun", nextShade: "Sun drops below terrain", noChange: "No transition through tomorrow",
+    nextSun: "Next direct sun", nextShade: "Sun drops below terrain",
+    shortest_sun: "Least direct sun",
+    longest_sun: "Most direct sun",
+    earliest_first_sun: "Earliest first sun",
+    latest_first_sun: "Latest first sun",
+    earliest_last_sun: "Earliest last sun",
+    latest_last_sun: "Latest last sun",
+    largest_gain: "Largest gain in direct sun",
+    largest_loss: "Largest loss of direct sun",
+    last_before_winter: "Last day before a sunless period",
+    first_after_winter: "First day after a sunless period",
+    clearance: "Height above terrain",
+    sinceSolstice: "Since last solstice",
+    earlier: "earlier",
+    later: "later",
+    firstSun: "First direct sun",
+    lastSun: "Last direct sun",
+    remaining: "Direct sun remaining",
+    sunlessDays: "Days without direct sun",
+    localEvents: "Local milestones",
+    todayEvents: "Today’s events",
+    nextEvents: "Next event",
+    none: "None",
+    daylightChange: "Change in daylight",
+    sunChange: "Change in direct sun",
+    noChange: "No transition found",
+    searching: "Searching further…",
     noSun: "No direct sun", sunNow: "Direct sun now", behind: "Sun is below the terrain horizon",
     periods: "Sun periods", phases: "Light phases", fromYesterday: "Change since yesterday", toTomorrow: "Change by tomorrow",
     fromPreviousDay: "Change from previous day", toFollowingDay: "Change to following day",
@@ -128,7 +180,7 @@ const STYLES = /* css */ `
   .profile-controls label, .profile-controls select {min-width:0;max-width:100%}
   .profile-label {font-size:.82rem;color:var(--ts-muted);margin:0 0 8px;overflow-wrap:anywhere}
   .profile-heading {margin:8px 0 2px;font-size:.86rem;font-weight:600;overflow-wrap:anywhere}
-  .compare-table {width:100%;border-collapse:collapse;margin-top:9px;table-layout:fixed;font-size:.85rem}
+  .compare-table {color:var(--ts-ink);width:100%;border-collapse:collapse;margin-top:9px;table-layout:fixed;font-size:.85rem}
   .compare-table th, .compare-table td {padding:7px 5px;text-align:start;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--ts-line)}
   .compare-table th:first-child {width:42%;padding-inline-start:0}
   .compare-table thead th {font-weight:650}
@@ -179,8 +231,14 @@ const STYLES = /* css */ `
   .legend .moon-path-key {width:12px;height:2px;background:var(--ts-moon)}
   .legend .season-key {width:12px;height:0;border-top:1px solid var(--ts-ink);border-radius:0}
   .legend .season-key.equinox {border-top-style:dashed}
-  .year-section {margin-top:12px;border-top:1px solid var(--ts-line);padding-top:10px}
-  .year-section h3 {margin:0;font-size:.92rem;font-weight:625}
+  .year-section summary {font-size:.92rem;font-weight:625;color:var(--ts-ink);padding:12px 0 3px}
+  .year-section summary::marker {color:var(--ts-muted)}
+  .year-section dl {margin-top:4px}
+  .year-section .row dd {flex-shrink:0;max-width:61%}
+  .event-date {display:block;font-size:.8rem;font-weight:400;color:var(--ts-muted);margin-top:3px}
+  .year-section summary:hover {color:var(--ts-accent)}
+  .year-section .row,.compare-table td {overflow-wrap:anywhere}
+  .year-events .row dt {flex-shrink:0;max-width:40%}
   .tone-direct {fill:var(--ts-sun);background:var(--ts-sun)}
   .tone-daylight {fill:#d5e5e9;background:#d5e5e9}
   .tone-terrain_shade {fill:var(--ts-day);background:var(--ts-day)}
@@ -196,7 +254,8 @@ const STYLES = /* css */ `
     .compare-table th[scope="row"] {border:0;padding-bottom:3px}
     .compare-table td {display:flex;justify-content:space-between;gap:8px;padding:3px 0}
     .compare-table td:not(:last-child) {border:0}
-    .compare-label {display:inline;font-weight:400;color:var(--ts-muted)}
+    .compare-label {display:inline;flex:0 0 auto;max-width:42%;font-weight:400;color:var(--ts-muted)}
+    .compare-table td > span:last-child {text-align:end}
   }
   @container (min-width:780px) { .horizon-pair {grid-template-columns:repeat(2,minmax(0,1fr))} }
   @container (max-width:360px) { .body {padding-inline:12px} }
@@ -440,6 +499,7 @@ class SolarCard extends HTMLElement {
   }
 
   formatDelta(value) {
+    if (value && Math.abs(value) < 60) return `${value > 0 ? "+" : "−"}${Math.abs(value)} s`;
     return (Math.round(value / 60) > 0 ? "+" : "") + this.formatDuration(value);
   }
 
@@ -549,13 +609,14 @@ class TodayCard extends DatedCard {
     const nextDate = next ? localDate(next * 1000, zone) : null;
     const nextLabel = next
       ? (nextDate === today ? "" : this.formatDate(nextDate) + " · ") + this.formatClock(next, zone)
-      : this.l.noChange;
+      : data.search_pending ? this.l.searching : this.l.noChange;
     const transitionLabel = direct ? this.l.nextShade : this.l.nextSun;
     return [
       ...(isToday ? [this.comparison ? [this.l.transition, next ? `${transitionLabel} · ${nextLabel}` : nextLabel]
         : [transitionLabel, nextLabel]] : []),
       [this.l.periods, day.direct.length ? this.formatPeriods(day.direct, day, zone) : this.l.noSun],
       [this.l.direct, this.formatDuration(day.totals.direct)],
+      ...(isToday && data.remaining != null ? [[this.l.remaining, this.formatDuration(data.remaining)]] : []),
       [this.l.daylight, this.formatDuration(day.totals.daylight)],
       [this.l.terrain_shade, this.formatDuration(day.totals.terrain_shade)],
       [isToday ? this.l.fromYesterday : this.l.fromPreviousDay, this.formatDelta(yesterday_delta)],
@@ -563,6 +624,27 @@ class TodayCard extends DatedCard {
       [this.l.lastWeek, this.formatDelta(last_week_delta)],
       [this.l.nextWeek, this.formatDelta(next_week_delta)],
     ];
+  }
+
+  solsticeSection() {
+    const delta = this.data.since_solstice;
+    if (!delta) return "";
+    const change = value => {
+      if (value == null) return "—";
+      const time = Math.abs(value) < 60 && value ? Math.abs(value) + " s" : this.formatDuration(Math.abs(value));
+      return value ? `${time} ${value < 0 ? this.l.earlier : this.l.later}` : time;
+    };
+    const rows = [
+      [this.l.daylightChange, d => this.formatDelta(d.daylight)],
+      [this.l.sunChange, d => this.formatDelta(d.direct)],
+      [this.l.firstSun, d => change(d.first)],
+      [this.l.lastSun, d => change(d.last)],
+    ];
+    const other = this.comparison?.since_solstice;
+    const title = `${this.l.sinceSolstice} · ${this.formatDate(delta.date, true)}`;
+    const values = other ? this.comparisonTable(rows.map(([key, fmt]) => [key, fmt(delta), fmt(other)]), title)
+      : `<dl>${rows.map(([key, fmt]) => row(key, fmt(delta))).join("")}</dl>`;
+    return `<section><h3 class="profile-heading">${title}</h3>${values}</section>`;
   }
 
   phaseRows({ day, zone }) {
@@ -666,7 +748,7 @@ class TodayCard extends DatedCard {
       ${this.profileControls()}
       ${this.dateControls(this.selectedDate ?? today, ...this.dateBounds())}
       ${chart(this.data, this.primary, !other)}${other ? chart(other, this.secondary, true) : ""}
-      ${values}<details ${opened ? "open" : ""}><summary>${this.l.phases}</summary>${phaseValues}</details>
+      ${values}${this.solsticeSection()}<details ${opened ? "open" : ""}><summary>${this.l.phases}</summary>${phaseValues}</details>
       ${this.renderMoonDetails()}`;
   }
 }
@@ -1126,18 +1208,20 @@ class HorizonCard extends DatedCard {
     if (day.date !== today) return "";
     const format = new Intl.NumberFormat(this.locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
     const degrees = value => format.format(value) + "°";
-    const angles = data => [degrees(data.azimuth), degrees(data.upper_limb), degrees(data.terrain)];
+    const signed = new Intl.NumberFormat(this.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
+    const angles = data => [degrees(data.azimuth), degrees(data.upper_limb), degrees(data.terrain),
+      signed.format(data.upper_limb - data.terrain) + "°"];
     const solar = angles(this.data);
     const moon = this.wantsMoonDetails && moon_details?.current;
     if (moon && !this.comparison) {
       const lunar = angles(moon);
       const answer = above => above ? this.l.yes : this.l.no;
       return this.comparisonTable([
-        ...[this.l.bearing, this.l.upperLimb, this.l.terrain].map((label, i) => [label, solar[i], lunar[i]]),
+        ...[this.l.bearing, this.l.upperLimb, this.l.terrain, this.l.clearance].map((label, i) => [label, solar[i], lunar[i]]),
         [this.l.aboveTerrain, answer(this.data.direct), answer(moon.above_terrain)],
       ], this.l.sunAndMoon, [this.l.sunColumn, this.l.moonColumn].map(body => `${this.primary.name} – ${body}`));
     }
-    const rows = [this.l.bearing, this.l.elevation, this.l.terrain];
+    const rows = [this.l.bearing, this.l.elevation, this.l.terrain, this.l.clearance];
     if (this.comparison) {
       const other = angles(this.comparison);
       return this.comparisonTable(rows.map((label, i) => [label, solar[i], other[i]]));
@@ -1225,6 +1309,21 @@ class HorizonCard extends DatedCard {
 }
 
 class YearCard extends SolarCard {
+  // Save before every draw, including the loading view when switching years.
+  sections = new Map();
+
+  draw() {
+    for (const section of this.shadowRoot.querySelectorAll("details[data-section]")) {
+      this.sections.set(section.dataset.section, section.open);
+    }
+    super.draw();
+  }
+
+  section(key, title, content) {
+    return `<details class="year-section" data-section="${key}" ${this.sections.get(key) === false ? "" : "open"}>
+      <summary>${title}</summary>${content}</details>`;
+  }
+
   mode = "clock";
   evening = "20:00";
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
@@ -1267,6 +1366,8 @@ class YearCard extends SolarCard {
       this.shadowRoot.querySelector(`[data-action="${action}"]`)?.focus();
     } else if (action === "today") {
       this.select(this.data.days.findIndex(day => day.date === this.today));
+    } else if (action === "season") {
+      this.select(Number(event.target.dataset.index));
     } else if (action === "day-plot") {
       const plot = event.target.getBoundingClientRect();
       if (plot.width) this.select(Math.floor((event.clientX - plot.left) / plot.width * this.data.days.length));
@@ -1374,7 +1475,9 @@ class YearCard extends SolarCard {
       const index = days.findIndex(day => day.date === event.date);
       const mark = f(left + (index + .5) * width);
       const kind = event.kind.endsWith("_equinox") ? "equinox" : "solstice";
-      return `<path class="season-line ${kind}" d="M${mark},${top}V${bottom}"><title>${this.l[event.kind]} · ${this.formatDate(event.date)}</title></path>`;
+      return `<path class="season-line ${kind}" d="M${mark},${top}V${bottom}"/>
+        <rect class="hit" x="${mark - 3}" y="${top}" width="6" height="${bottom - top}" data-index="${index}" data-action="season">
+          <title>${this.l[event.kind]} · ${this.eventTime(event)}</title></rect>`;
     });
     const cursor = f(left + (this.index + .5) * width);
     const directLine = (series, index) => `<path class="annual-line${index ? " secondary" : ""}" d="${series.map((day, i) =>
@@ -1384,15 +1487,62 @@ class YearCard extends SolarCard {
     return `<svg class="year-plot" viewBox="0 0 620 ${bottom + 35}" aria-label="${compared ? `${this.l.graph} · ${this.l.direct}` : this.l.graph}">
       ${grids.join("")}
       ${series}
-      ${seasons.join("")}
       <path class="cursor" d="M${cursor},${top}V${bottom}"/>
       ${months.join("")}
       <rect class="hit" x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" data-action="day-plot"/>
+      ${seasons.join("")}
     </svg>`;
   }
 
+  eventTime(event) {
+    const date = this.formatDate(event.date, true);
+    return event.time == null ? date : `${date} · ${this.formatClock(event.time, this.data.zone)}`;
+  }
+
+  countdown(days) {
+    return days === 0 ? this.l.today : `${days} ${days === 1 ? this.l.daySingle : this.l.dayPlural}`;
+  }
+
+  yearRows(rows, label) {
+    if (this.comparison) return this.comparisonTable(
+      rows.map(([key, fmt]) => [key, fmt(this.data), fmt(this.comparison)]), label);
+    return `<dl>${rows.map(([key, fmt]) => row(key, fmt(this.data))).join("")}</dl>`;
+  }
+
+  eventHighlights(similar) {
+    if (!this.data.events) return "";
+    const names = list => list.map(event => this.l[event.kind] + (event.time && !("value" in event)
+      ? " · " + this.formatClock(event.time, this.data.zone) : "")).join(" · ") || this.l.none;
+    const rows = [
+      [this.l.todayEvents, data => names(data.events.today_events)],
+      [this.l.nextEvents, ({ events }) => {
+        if (!events.next_event_date) return "—";
+        return `${names(events.next_events)}<span class="event-date">${this.formatDate(events.next_event_date, true)}
+          · ${this.countdown(events.days_to_next_event)}</span>`;
+      }],
+    ];
+    if (this.comparison) rows.push([this.l.similarSun, data => similar(data === this.data ? 0 : 1)]);
+    return `<div class="year-events">${this.yearRows(rows, this.l.nextEvents)}</div>`;
+  }
+
+  milestones() {
+    const keys = ["shortest_sun", "longest_sun", "earliest_first_sun", "latest_first_sun",
+      "earliest_last_sun", "latest_last_sun", "largest_gain", "largest_loss",
+      "last_before_winter", "first_after_winter"];
+    const format = (event, data) => {
+      if (!event) return "—";
+      const value = event.time != null
+        ? this.formatClock(event.time, data.zone, data.days.find(day => day.date === event.date)?.end)
+        : event.kind.startsWith("largest_") ? this.formatDelta(event.value) : this.formatDuration(event.value);
+      return `${this.formatDate(event.date)} · ${value}`;
+    };
+    const rows = keys.filter(key => this.data.records?.[key] || this.comparison?.records?.[key])
+      .map(key => [this.l[key], data => format(data.records[key], data)]);
+    return rows.length ? this.yearRows(rows, this.l.localEvents) : `<p>${this.l.noSun}</p>`;
+  }
+
   renderData() {
-    const { days, totals, next_seasons } = this.data;
+    const { days, next_seasons } = this.data;
     const compared = this.comparison;
     const day = days[this.index];
     const [hour, minute] = this.evening.split(":").map(Number);
@@ -1401,7 +1551,6 @@ class YearCard extends SolarCard {
       const match = series.findLast(item => item.bands.some(([,,, direct, start, end]) => direct && start <= time && time < end));
       return match ? this.formatDate(match.date) : "—";
     };
-    const opened = this.shadowRoot.querySelector("details")?.open;
     const currentYear = Number(this.today.slice(0, 4));
     const yearOptions = [currentYear - 1, currentYear, currentYear + 1]
       .map(year => `<option ${year === this.year ? "selected" : ""}>${year}</option>`).join("");
@@ -1415,16 +1564,22 @@ class YearCard extends SolarCard {
       return hours(data.terrain_shade) + (reference > 0 ? ` · ${percent.format(data.terrain_shade / reference)}` : "");
     };
     const annualRows = [
-      [this.l.annualSun, data => hours(data.direct)],
-      [this.l.annualDaylight, data => hours(data.clear_horizon ?? data.daylight)],
-      [this.l.terrain_shade, shade],
+      [this.l.annualSun, data => hours(data.totals.direct)],
+      [this.l.annualDaylight, data => hours(data.totals.clear_horizon ?? data.totals.daylight)],
+      [this.l.terrain_shade, data => shade(data.totals)],
+      [this.l.sunlessDays, data => String(data.sunless_days ?? "—")],
     ];
-    const annual = compared ? this.comparisonTable(annualRows.map(([label, value]) => [label, value(totals), value(compared.totals)]), this.l.yearTotals)
-      : `<dl>${annualRows.map(([label, value]) => row(label, value(totals))).join("")}</dl>`;
-    const match = compared ? this.comparisonTable([[this.l.similarSun, ...[0, 1].map(i =>
-      `<span data-similar-result="${i}" aria-live="polite">${this.similarDayValue(i)}</span>`) ]])
+    const annual = this.yearRows(annualRows, this.l.yearTotals);
+    const seasons = `<dl>${next_seasons.map(event => row(this.l[event.kind],
+      `${this.eventTime(event)}<span class="event-date">${this.countdown(event.days)}</span>`)).join("")}</dl>`;
+    const evening = `<dl>${row(this.l.evening, `<input type="time" data-field="evening" aria-label="${this.l.evening}" value="${this.evening}">`)}
+        ${compared ? "" : row(this.l.lastEvening, lastEvening(days))}</dl>
+        ${compared ? this.comparisonTable([[this.l.lastEvening, lastEvening(days), lastEvening(compared.days)]], this.l.eveningSun) : ""}`;
+    const selectedSeason = day.date === this.today ? null : this.data.seasons.find(item => item.date === day.date);
+    const similar = i => `<span data-similar-result="${i}" aria-live="polite">${this.similarDayValue(i)}</span>`;
+    const match = compared ? ""
       : `<dl><div class="row"><dt>${this.similar.lookups[0].dark ? this.l.nextSunDate : this.l.similarSun}</dt>
-        <dd data-similar-result="0" aria-live="polite">${this.similarDayValue()}</dd></div></dl>`;
+        <dd>${similar(0)}</dd></div></dl>`;
     return `<header><h2>${this.title}</h2></header>
       ${this.profileControls()}
       <div class="controls">
@@ -1434,23 +1589,13 @@ class YearCard extends SolarCard {
       ${this.dateControls(day.date, days[0].date, days.at(-1).date, currentYear === this.year)}
       ${this.chart()}
       ${compared ? this.profileLegend() : ""}${this.legend(Boolean(compared))}
+      ${selectedSeason ? `<dl>${row(this.l[selectedSeason.kind], this.eventTime(selectedSeason))}</dl>` : ""}
+      ${this.eventHighlights(similar)}
       ${match}
-      <section class="year-section">
-        <h3>${this.l.yearTotals} ${this.year}</h3>
-        ${annual}
-      </section>
-      <section class="year-section">
-        <h3>${this.l.seasons}${compared ? ` · ${escape(this.primary.name)}` : ""}</h3>
-        <dl>${next_seasons.map(event => {
-          const countdown = event.days === 0 ? this.l.today : `${event.days} ${event.days === 1 ? this.l.daySingle : this.l.dayPlural}`;
-          return row(this.l[event.kind], `${this.formatDate(event.date, true)} · ${countdown}`);
-        }).join("")}</dl>
-      </section>
-      <details ${opened ? "open" : ""}><summary>${this.l.eveningSun}</summary>
-        <dl>${row(this.l.evening, `<input type="time" data-field="evening" aria-label="${this.l.evening}" value="${this.evening}">`)}
-          ${compared ? "" : row(this.l.lastEvening, lastEvening(days))}</dl>
-        ${compared ? this.comparisonTable([[this.l.lastEvening, lastEvening(days), lastEvening(compared.days)]], this.l.eveningSun) : ""}
-      </details>`;
+      ${this.section("totals", `${this.l.yearTotals} ${this.year}`, annual)}
+      ${this.section("seasons", this.l.seasons + (compared ? " · " + escape(this.primary.name) : ""), seasons)}
+      ${this.section("records", `${this.l.localEvents} ${this.year}`, this.milestones())}
+      ${this.section("evening", this.l.eveningSun, evening)}`;
   }
 }
 

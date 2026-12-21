@@ -120,6 +120,12 @@
       },
       "moon_above_terrain": {
         "name": "Moon above terrain now"
+      },
+      "sunless_today": {
+        "name": "No direct sun today"
+      },
+      "supermoon_today": {
+        "name": "Supermoon today"
       }
     },
     "sensor": {
@@ -158,6 +164,120 @@
       },
       "moon_above_terrain_duration": {
         "name": "Moon duration above terrain today"
+      },
+      "solar_clearance": {
+        "name": "Sun clearance above terrain"
+      },
+      "moon_clearance": {
+        "name": "Moon clearance above terrain"
+      },
+      "first_direct_sun": {
+        "name": "First direct sun today"
+      },
+      "last_direct_sun": {
+        "name": "Last direct sun today"
+      },
+      "sun_period_count": {
+        "name": "Direct sun periods today"
+      },
+      "remaining_direct_duration": {
+        "name": "Direct sun remaining today"
+      },
+      "terrain_shade_percent": {
+        "name": "Share in terrain shade today"
+      },
+      "direct_change": {
+        "name": "Direct sun change since yesterday"
+      },
+      "direct_since_solstice": {
+        "name": "Direct sun change since last solstice"
+      },
+      "daylight_since_solstice": {
+        "name": "Daylight change since last solstice"
+      },
+      "today_events": {
+        "name": "Today’s events"
+      },
+      "next_events": {
+        "name": "Next event"
+      },
+      "next_event_date": {
+        "name": "Next event date"
+      },
+      "days_to_next_event": {
+        "name": "Days until next event"
+      },
+      "sunless_days": {
+        "name": "Days without direct sun this year"
+      },
+      "next_full_moon": {
+        "name": "Next full moon"
+      },
+      "next_new_moon": {
+        "name": "Next new moon"
+      },
+      "next_supermoon": {
+        "name": "Next supermoon"
+      },
+      "next_perigee": {
+        "name": "Next lunar perigee"
+      },
+      "next_apogee": {
+        "name": "Next lunar apogee"
+      },
+      "moon_distance": {
+        "name": "Moon distance"
+      },
+      "moon_diameter": {
+        "name": "Apparent lunar diameter"
+      },
+      "moon_brightness": {
+        "name": "Relative brightness at the same lunar phase"
+      },
+      "moon_illumination": {
+        "name": "Illuminated lunar fraction"
+      },
+      "next_spring_equinox": {
+        "name": "Next spring equinox"
+      },
+      "next_summer_solstice": {
+        "name": "Next summer solstice"
+      },
+      "next_autumn_equinox": {
+        "name": "Next autumn equinox"
+      },
+      "next_winter_solstice": {
+        "name": "Next winter solstice"
+      },
+      "shortest_sun": {
+        "name": "Least direct sun this year"
+      },
+      "longest_sun": {
+        "name": "Most direct sun this year"
+      },
+      "earliest_first_sun": {
+        "name": "Earliest first sun this year"
+      },
+      "latest_first_sun": {
+        "name": "Latest first sun this year"
+      },
+      "earliest_last_sun": {
+        "name": "Earliest last sun this year"
+      },
+      "latest_last_sun": {
+        "name": "Latest last sun this year"
+      },
+      "largest_gain": {
+        "name": "Largest gain in direct sun this year"
+      },
+      "largest_loss": {
+        "name": "Largest loss of direct sun this year"
+      },
+      "last_before_winter": {
+        "name": "Last day before a sunless period this year"
+      },
+      "first_after_winter": {
+        "name": "First day after a sunless period this year"
       }
     },
     "select": {
